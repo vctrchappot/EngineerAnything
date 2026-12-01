@@ -49,8 +49,8 @@ A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, activ
 ## Quickstart
 
 ```bash
-git clone https://github.com/vctrchappot/engineeringskills.git
-cd engineeringskills
+git clone https://github.com/vctrchappot/EngineerAnything.git
+cd EngineerAnything
 
 # Sync all 11 skills into your agent workspace (Codex, Claude Code, Cursor, Gemini CLI, Antigravity, T3 Code)
 python3 engineer-anything/scripts/engineer.py sync /path/to/workspace --client all --all-skills --apply
