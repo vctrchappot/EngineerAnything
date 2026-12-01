@@ -134,6 +134,7 @@ def _run_in_blender(args):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
+    scene.cycles.use_denoising = False
     scene.cycles.samples = args.samples
     scene.render.resolution_x = args.resolution
     scene.render.resolution_y = int(args.resolution * 0.75)

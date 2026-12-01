@@ -393,8 +393,21 @@
         "trimesh"
       ],
       "rank": 9,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "4.3.2+dfsg-2",
+          "environment": "Docker debian:13-slim (engineer-anything-studio:debian13)",
+          "date": "2026-12-01",
+          "command": "blender --background --python engineer-anything/scripts/blender_studio.py -- --input fighter-jet.glb --mode pbr --export-glb fighter-jet-normalized.glb",
+          "checks": [
+            "glTF 2.0 import (15 mesh objects)",
+            "bmesh topology audit (0 non-manifold edges, 0 missing UVs)",
+            "4-angle Cycles CPU studio PNG renders",
+            "normalized GLB export"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://www.blender.org/download/",
       "package_managers": {
         "brew": "brew install --cask blender",
@@ -468,8 +481,19 @@
         "freecad"
       ],
       "rank": 11,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "4.13.1+ds1-6",
+          "environment": "Docker debian:13-slim (engineer-anything-studio:debian13)",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/scripts/fea_check.py mounting-plate.step --load-n 150 --convergence",
+          "checks": [
+            "3D STEP tetrahedral meshing (4449 coarse / 6319 fine tets)",
+            "mesh volume within 0.3% of B-rep"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://gmsh.info/#Download",
       "package_managers": {
         "brew": "brew install gmsh",
@@ -1172,8 +1196,20 @@
         "kicad"
       ],
       "rank": 32,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "44.2+ds-1",
+          "environment": "Docker debian:13-slim (engineer-anything-studio:debian13)",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/scripts/spice_check.py engineer-anything/assets/circuits/rc_lowpass_1khz.cir --spec engineer-anything/assets/circuits/rc_lowpass_1khz.spec.json",
+          "checks": [
+            "DC operating point 5.0 V",
+            "AC -3 dB cutoff 1000.98 Hz vs 1000.97 Hz analytic",
+            "transient tau & settling assertions 5/5 pass"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://sourceforge.net/projects/ngspice/files/",
       "package_managers": {
         "brew": "brew install ngspice",
@@ -2209,8 +2245,21 @@
         "calculix"
       ],
       "rank": 61,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "Debian 13 python3-scipy",
+          "environment": "Docker debian:13-slim (engineer-anything-studio:debian13)",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/scripts/fea_check.py mounting-plate.step --load-n 150 --convergence",
+          "checks": [
+            "3D C3D4 linear-elasticity FEM sparse solve",
+            "reaction equilibrium error 0.0",
+            "tip deflection 0.687 mm vs 0.645 mm Euler-Bernoulli baseline",
+            "SF_p99 = 7.51"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://pypi.org/project/scipy/",
       "package_managers": {
         "uv": "uv pip install scipy"
