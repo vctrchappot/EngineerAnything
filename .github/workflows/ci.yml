@@ -18,6 +18,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install pure-Python DXF dependency for dxf_audit tests
+        run: python3 -m pip install ezdxf==1.4.5
+
       - name: Run automated skill, CLI, and deterministic check tests
         run: python3 -m unittest discover -s engineer-anything/tests -v
 
