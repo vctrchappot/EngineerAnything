@@ -3,7 +3,8 @@
   "title": "EA-ENV-01 USB-C Environmental Monitor Node",
   "revision": "1.0.0",
   "date": "2026-12-01",
-  "power_flags": ["GND", "+5V"],
+  "power_flags": ["GND", "+5V", "VBUS"],
+  "power_symbols": {"GND": "power:GND", "+3V3": "power:+3V3", "+5V": "power:+5V", "VBUS": "power:VBUS"},
   "components": [
     {"ref": "J1", "lib_id": "Connector:USB_C_Receptacle_PowerOnly_6P", "value": "USB-C 5V sink",
      "footprint": "Connector_USB:USB_C_Receptacle_GCT_USB4125-xx-x_6P_TopMnt_Horizontal",

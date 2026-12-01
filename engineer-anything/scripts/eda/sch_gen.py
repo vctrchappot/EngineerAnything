@@ -13,7 +13,8 @@ Design JSON:
      "nc": ["PC14", ...] | "rest",                                          # explicit no-connects
      "at": [x, y]}                                                          # optional placement (mm)
   ],
-  "power_flags": ["GND", "+5V"]
+  "power_flags": ["GND", "+5V"],
+  "power_symbols": {"GND": "power:GND", "+3V3": "power:+3V3"}     # global supply nets
 }
 
 Every connected pin gets a 2.54 mm wire stub ending in a local net label, so connectivity is
@@ -99,6 +100,21 @@ def _bbox(spins):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+# Default body direction of KiCad power symbols, used to orient them away from the pin stub
+_BODY_DOWN = {"power:GND", "power:GNDA", "power:GNDD", "power:Earth", "power:GNDREF"}
+
+
+def _power_rotation(lib_id, stub_angle_deg):
+    """Rotation (deg, KiCad CCW) so the power symbol body points along the stub direction.
+
+    stub_angle_deg is in Y-up math convention: 0 right, 90 up, 180 left, 270 down.
+    """
+    stub = int(round(stub_angle_deg)) % 360
+    if lib_id in _BODY_DOWN:
+        return {270: 0, 0: 90, 90: 180, 180: 270}[stub]
+    return {90: 0, 180: 90, 270: 180, 0: 270}[stub]
+
+
 def generate(design, out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -126,6 +142,25 @@ def generate(design, out_dir):
         placed.append((comp, sym, spins, _snap(ax), _snap(ay)))
 
     nets_seen = set()
+    power_syms = design.get("power_symbols", {})
+    pwr_count = [0]
+
+    def place_power(net, x, y, stub_deg, key):
+        lib_id = power_syms[net]
+        lib_cache.setdefault(lib_id, load_symbol(lib_id))
+        pwr_count[0] += 1
+        ref = f"#PWR{pwr_count[0]:03d}"
+        rot = _power_rotation(lib_id, stub_deg)
+        items.append(
+            f'(symbol (lib_id {q(lib_id)}) (at {x} {y} {rot}) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)'
+            f' (uuid "{uid(key, "pwr")}") (property "Reference" {q(ref)} (at {x} {y} 0) {_effects(hide=True)})'
+            f' (property "Value" {q(net)} (at {x} {_snap(y + (3.81 if lib_id in _BODY_DOWN else -3.81))} 0) {_effects()})'
+            f' (property "Footprint" "" (at {x} {y} 0) {_effects(hide=True)})'
+            f' (property "Datasheet" "~" (at {x} {y} 0) {_effects(hide=True)})'
+            f' (pin "1" (uuid "{uid(key, "pwrpin")}"))'
+            f' (instances (project {q(project)} (path "/{root}" (reference {q(ref)}) (unit 1)))))'
+        )
+
     for comp, sym, spins, ax, ay in placed:
         ref = comp["ref"]
         conn, nc, by_num = _resolve_pins(comp, spins)
@@ -169,7 +204,10 @@ def generate(design, out_dir):
                 label_rot = {0: 0, 90: 90, 180: 180, 270: 270}[int(round(math.degrees(ang))) % 360]
                 justify = {0: "left bottom", 90: "left bottom", 180: "right bottom", 270: "right bottom"}[label_rot]
                 items.append(f'(wire (pts (xy {px} {py}) (xy {ex} {ey})) (stroke (width 0) (type default)) (uuid "{uid(ref, num, "w")}"))')
-                items.append(f'(label {q(net)} (at {ex} {ey} {label_rot}) (fields_autoplaced yes) {_effects(justify=justify)} (uuid "{uid(ref, num, "l")}"))')
+                if net in power_syms:
+                    place_power(net, ex, ey, math.degrees(ang), (ref, num))
+                else:
+                    items.append(f'(label {q(net)} (at {ex} {ey} {label_rot}) (fields_autoplaced yes) {_effects(justify=justify)} (uuid "{uid(ref, num, "l")}"))')
             elif num in nc:
                 items.append(f'(no_connect (at {px} {py}) (uuid "{uid(ref, num, "nc")}"))')
 
@@ -191,7 +229,10 @@ def generate(design, out_dir):
             f' (instances (project {q(project)} (path "/{root}" (reference {q(ref)}) (unit 1)))))'
         )
         items.append(f'(wire (pts (xy {fx} {fy}) (xy {fx} {_snap(fy + STUB)})) (stroke (width 0) (type default)) (uuid "{uid(ref, "w")}"))')
-        items.append(f'(label {q(net)} (at {fx} {_snap(fy + STUB)} 270) (fields_autoplaced yes) {_effects(justify="right bottom")} (uuid "{uid(ref, "l")}"))')
+        if net in power_syms:
+            place_power(net, fx, _snap(fy + STUB), 270.0, (ref, "flag"))
+        else:
+            items.append(f'(label {q(net)} (at {fx} {_snap(fy + STUB)} 270) (fields_autoplaced yes) {_effects(justify="right bottom")} (uuid "{uid(ref, "l")}"))')
 
     tb = (f'(title_block (title {q(design.get("title", project))}) (date {q(design.get("date", ""))})'
           f' (rev {q(design.get("revision", "1.0.0"))}) (company "EngineerAnything")'
