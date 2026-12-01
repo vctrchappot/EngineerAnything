@@ -1,0 +1,35 @@
+{
+  "mcpServers": {
+    "build123d": {
+      "command": "uvx",
+      "args": [
+        "build123d-mcp"
+      ],
+      "env": {}
+    },
+    "agentcad": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "agentcad[mcp]",
+        "agentcad",
+        "mcp"
+      ],
+      "env": {}
+    },
+    "freecad": {
+      "command": "uvx",
+      "args": [
+        "freecad-mcp"
+      ],
+      "env": {}
+    },
+    "blender": {
+      "command": "uvx",
+      "args": [
+        "blender-mcp"
+      ],
+      "env": {}
+    }
+  }
+}

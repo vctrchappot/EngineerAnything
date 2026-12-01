@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "build123d": {
+      "command": "uvx",
+      "args": [
+        "build123d-mcp"
+      ],
+      "env": {}
+    },
+    "kicad-mcp-pro": {
+      "command": "uvx",
+      "args": [
+        "kicad-mcp-pro"
+      ],
+      "env": {}
+    }
+  }
+}

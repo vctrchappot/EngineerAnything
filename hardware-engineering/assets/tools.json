@@ -1,0 +1,1721 @@
+{
+  "schema_version": 1,
+  "tools": [
+    {
+      "id": "build123d",
+      "capabilities": [
+        "cad",
+        "step",
+        "mesh"
+      ],
+      "source": "https://github.com/gumyr/build123d",
+      "docs": "https://github.com/gumyr/build123d",
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install build123d==0.13.0",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Run benchmarks/run.py --cad-only",
+      "dependencies": "Python 3.10+ with matching OCP (OpenCASCADE) wheels",
+      "limitations": "Kernel ABI pinned to OCP wheel versions; preserve editable Python source",
+      "fallback": [
+        "freecad"
+      ],
+      "rank": 1,
+      "validated": [
+        {
+          "version": "0.13.0",
+          "environment": "macOS arm64 Python venv",
+          "date": "2026-12-01",
+          "command": "python3 hardware-engineering/benchmarks/run.py --output /tmp/hw-benchmarks-full",
+          "checks": [
+            "B-rep validity",
+            "STEP export/re-import round-trip",
+            "STL export",
+            "boolean collision checks",
+            "image overlay residual <= 0.5 px"
+          ]
+        }
+      ],
+      "source_status": "verified",
+      "distribution": "build123d"
+    },
+    {
+      "id": "freecad",
+      "capabilities": [
+        "cad",
+        "step",
+        "drawings",
+        "fea"
+      ],
+      "source": "https://github.com/FreeCAD/FreeCAD",
+      "docs": "https://github.com/FreeCAD/FreeCAD",
+      "license": "LGPL-2.1",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official binary or distro package",
+      "interfaces": [
+        "GUI",
+        "Python macros",
+        "FreeCADCmd"
+      ],
+      "probe": [
+        "FreeCADCmd",
+        "--version"
+      ],
+      "verification": "Run a macro producing an FCStd and STEP, reopen and measure",
+      "dependencies": "Python ABI is build-dependent; workbench availability varies",
+      "limitations": "Python ABI is build-dependent; workbench availability varies",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 2,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "prusaslicer",
+      "capabilities": [
+        "fdm",
+        "resin",
+        "slice"
+      ],
+      "source": "https://github.com/prusa3d/PrusaSlicer",
+      "docs": "https://github.com/prusa3d/PrusaSlicer",
+      "license": "AGPL-3.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official binary or distro package",
+      "interfaces": [
+        "GUI",
+        "CLI"
+      ],
+      "probe": [
+        "prusa-slicer",
+        "--help"
+      ],
+      "verification": "prusa-slicer --export-gcode part.stl; prusa-slicer --export-sla --load profile.ini part.stl",
+      "dependencies": "Explicit printer/material/print INI profile (avoid undocumented defaults)",
+      "limitations": "CLI flags and SLA export formats vary by release; verify G-code and SL1 outputs independently",
+      "fallback": [
+        "orcaslicer"
+      ],
+      "rank": 3,
+      "validated": [
+        {
+          "version": "2.9.2+dfsg-1",
+          "environment": "Docker debian:13-slim (hardware-engineering-bench:debian13)",
+          "date": "2026-12-01",
+          "command": "python3 hardware-engineering/benchmarks/run.py --bench fdm-bracket --bench sla-relief",
+          "checks": [
+            "FDM --export-gcode + checks.py gcode-audit",
+            "SLA --export-sla + checks.py sla-audit (100 layers, 0 islands, 0 sealed cavities)"
+          ]
+        }
+      ],
+      "source_status": "verified"
+    },
+    {
+      "id": "kicad",
+      "capabilities": [
+        "pcb",
+        "schematic",
+        "erc",
+        "drc",
+        "gerber",
+        "step"
+      ],
+      "source": "https://docs.kicad.org/",
+      "docs": "https://docs.kicad.org/",
+      "license": "GPL-3.0-or-later application; check library licenses separately",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official downloads or distro package; install matching libraries",
+      "interfaces": [
+        "GUI",
+        "kicad-cli",
+        "IPC",
+        "legacy pcbnew"
+      ],
+      "probe": [
+        "kicad-cli",
+        "version"
+      ],
+      "verification": "kicad-cli sch erc --exit-code-violations board.kicad_sch; kicad-cli pcb drc --exit-code-violations board.kicad_pcb",
+      "dependencies": "Matching KiCad symbol and footprint libraries (kicad-symbols, kicad-footprints)",
+      "limitations": "IPC API capabilities vary across KiCad 9 vs 10; separate authoring from CLI verification",
+      "fallback": [
+        "atopile"
+      ],
+      "rank": 4,
+      "validated": [
+        {
+          "version": "9.0.2+dfsg-1",
+          "environment": "Docker debian:13-slim (hardware-engineering-bench:debian13)",
+          "date": "2026-12-01",
+          "command": "python3 hardware-engineering/benchmarks/run.py --bench pcb-divider",
+          "checks": [
+            "pcbnew board generation",
+            "kicad-cli sch erc (0 violations)",
+            "kicad-cli pcb drc (0 violations, 0 unconnected)",
+            "XML netlist parity",
+            "Gerber/drill/CPL/SVG/STEP export"
+          ]
+        }
+      ],
+      "source_status": "verified",
+      "paths": [
+        "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+      ]
+    },
+    {
+      "id": "trimesh",
+      "capabilities": [
+        "mesh",
+        "mesh-check"
+      ],
+      "source": "https://github.com/mikedh/trimesh",
+      "docs": "https://github.com/mikedh/trimesh",
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install trimesh==5.2.2",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Run benchmarks/run.py --cad-only",
+      "dependencies": "Python 3.10+ and NumPy; optional backends for boolean mesh ops",
+      "limitations": "Triangle mesh is secondary geometry; keep analytic B-rep as source of truth",
+      "fallback": [
+        "blender"
+      ],
+      "rank": 5,
+      "validated": [
+        {
+          "version": "5.2.2",
+          "environment": "macOS arm64 Python venv",
+          "date": "2026-12-01",
+          "command": "python3 hardware-engineering/benchmarks/run.py --output /tmp/hw-benchmarks-full",
+          "checks": [
+            "watertightness",
+            "single connected shell",
+            "extents",
+            "volume agreement within 1%"
+          ]
+        }
+      ],
+      "source_status": "verified",
+      "distribution": "trimesh"
+    },
+    {
+      "id": "orcaslicer",
+      "capabilities": [
+        "fdm",
+        "slice"
+      ],
+      "source": "https://github.com/OrcaSlicer/OrcaSlicer",
+      "docs": "https://github.com/OrcaSlicer/OrcaSlicer",
+      "license": "AGPL-3.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official GitHub release",
+      "interfaces": [
+        "GUI",
+        "CLI"
+      ],
+      "probe": [
+        "orca-slicer",
+        "--help"
+      ],
+      "verification": "orca-slicer --help then use matching configs and --slice on test 3MF",
+      "dependencies": "Flags and launch requirements change; 3MF profiles are fork-sensitive",
+      "limitations": "Flags and launch requirements change; 3MF profiles are fork-sensitive",
+      "fallback": [
+        "prusaslicer"
+      ],
+      "rank": 6,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "bambu-studio",
+      "capabilities": [
+        "fdm",
+        "slice"
+      ],
+      "source": "https://github.com/bambulab/BambuStudio",
+      "docs": "https://github.com/bambulab/BambuStudio",
+      "license": "AGPL-3.0 application",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official GitHub release",
+      "interfaces": [
+        "GUI",
+        "CLI"
+      ],
+      "probe": [
+        "BambuStudio",
+        "--help"
+      ],
+      "verification": "BambuStudio --help then slice a disposable project offline",
+      "dependencies": "Network plugin, firmware and printer profiles vary",
+      "limitations": "Network plugin, firmware and printer profiles vary",
+      "fallback": [
+        "orcaslicer"
+      ],
+      "rank": 7,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "paths": [
+        "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
+      ]
+    },
+    {
+      "id": "uvtools",
+      "capabilities": [
+        "resin",
+        "resin-check"
+      ],
+      "source": "https://github.com/sn4k3/UVtools",
+      "docs": "https://github.com/sn4k3/UVtools",
+      "license": "AGPL-3.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Use platform release and documented .NET requirements",
+      "interfaces": [
+        "GUI",
+        "CLI"
+      ],
+      "probe": [
+        "UVtoolsCmd",
+        "--help"
+      ],
+      "verification": "Open a compatible disposable SLA job and inspect layer/issue reports",
+      "dependencies": "Confirm format and runtime support before conversion; resin profile is independent",
+      "limitations": "Confirm format and runtime support before conversion; resin profile is independent",
+      "fallback": [
+        "prusaslicer"
+      ],
+      "rank": 8,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "blender",
+      "capabilities": [
+        "mesh",
+        "render"
+      ],
+      "source": "https://docs.blender.org/api/current/",
+      "docs": "https://docs.blender.org/api/current/",
+      "license": "GPL-2.0-or-later application",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official binary or distro package",
+      "interfaces": [
+        "GUI",
+        "CLI",
+        "bpy"
+      ],
+      "probe": [
+        "blender",
+        "--version"
+      ],
+      "verification": "blender -b --factory-startup --python check_scene.py",
+      "dependencies": "Use for visual and mesh work; confirm scale and analytic geometry elsewhere",
+      "limitations": "Use for visual and mesh work; confirm scale and analytic geometry elsewhere",
+      "fallback": [
+        "trimesh"
+      ],
+      "rank": 9,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "opencascade",
+      "capabilities": [
+        "cad",
+        "step"
+      ],
+      "source": "https://github.com/Open-Cascade-SAS/OCCT",
+      "docs": "https://github.com/Open-Cascade-SAS/OCCT",
+      "license": "LGPL-2.1 with exception or commercial",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Build from tagged source or use supported distribution",
+      "interfaces": [
+        "C++",
+        "DRAW",
+        "downstream Python bindings"
+      ],
+      "probe": [
+        "DRAWEXE",
+        "-h"
+      ],
+      "verification": "Load a STEP in DRAW and validate shape with checkshape",
+      "dependencies": "Bindings are separately packaged and tied to kernel ABI",
+      "limitations": "Bindings are separately packaged and tied to kernel ABI",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 10,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "gmsh",
+      "capabilities": [
+        "fea",
+        "mesh"
+      ],
+      "source": "https://gmsh.info/",
+      "docs": "https://gmsh.info/",
+      "license": "GPL-2.0-or-later with exception or commercial",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official release or matching Python wheel",
+      "interfaces": [
+        "GUI",
+        "CLI",
+        "Python/C++ API"
+      ],
+      "probe": [
+        "gmsh",
+        "--version"
+      ],
+      "verification": "gmsh -3 solid.geo -o solid.msh",
+      "dependencies": "Mesh quality and physical groups require review; Python runtime may need GUI libraries",
+      "limitations": "Mesh quality and physical groups require review; Python runtime may need GUI libraries",
+      "fallback": [
+        "freecad"
+      ],
+      "rank": 11,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "calculix",
+      "capabilities": [
+        "fea"
+      ],
+      "source": "https://www.calculix.de/",
+      "docs": "https://www.calculix.de/",
+      "license": "GPL-2.0-or-later",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Distro package or upstream builds",
+      "interfaces": [
+        "ccx CLI",
+        "INP"
+      ],
+      "probe": [
+        "ccx",
+        "-v"
+      ],
+      "verification": "ccx -i verified_cantilever then compare reaction and displacement with analytic case",
+      "dependencies": "No calibrated material or boundary conditions supplied",
+      "limitations": "No calibrated material or boundary conditions supplied",
+      "fallback": [
+        "freecad"
+      ],
+      "rank": 12,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "L; other builds vary"
+    },
+    {
+      "id": "build123d-mcp",
+      "capabilities": [
+        "cad",
+        "mcp"
+      ],
+      "source": "https://github.com/pzfreo/build123d-mcp",
+      "docs": "https://github.com/pzfreo/build123d-mcp",
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uvx build123d-mcp (pin exact version after local verification)",
+      "interfaces": [
+        "MCP"
+      ],
+      "probe": null,
+      "verification": "MCP initialize then tools/list and health_check, build, measure and export a known solid",
+      "dependencies": "Python 3.11+ with build123d / OCP wheels",
+      "limitations": "Persistent Python execution bridge requires workspace isolation; cross-check exports natively",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 13,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "freecad-mcp",
+      "capabilities": [
+        "cad",
+        "mcp"
+      ],
+      "source": "https://github.com/neka-nat/freecad-mcp",
+      "docs": "https://github.com/neka-nat/freecad-mcp",
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install matching FreeCAD addon and pinned freecad-mcp",
+      "interfaces": [
+        "MCP",
+        "running FreeCAD addon"
+      ],
+      "probe": null,
+      "verification": "MCP initialize then tools/list, create and save disposable document",
+      "dependencies": "GUI and local bridge required; isolate native writes and script execution",
+      "limitations": "GUI and local bridge required; isolate native writes and script execution",
+      "fallback": [
+        "freecad"
+      ],
+      "rank": 14,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW subject to FreeCAD"
+    },
+    {
+      "id": "agentcad",
+      "capabilities": [
+        "cad",
+        "mcp",
+        "render"
+      ],
+      "source": "https://github.com/jdilla1277/agentcad",
+      "docs": "https://agentcad.dev/",
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install 'agentcad[mcp]' (pin version after local test)",
+      "interfaces": [
+        "MCP",
+        "CLI",
+        "Python"
+      ],
+      "probe": [
+        "agentcad",
+        "--help"
+      ],
+      "verification": "Run upstream box build/render/export tutorial against a disposable output directory",
+      "dependencies": "Python with build123d or CadQuery backend",
+      "limitations": "Distinct from similarly named repositories (verify jdilla1277/agentcad); confirm engine versions",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 15,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "zoo",
+      "capabilities": [
+        "cad",
+        "text-cad",
+        "mcp"
+      ],
+      "source": "https://zoo.dev/docs/",
+      "docs": "https://zoo.dev/docs/",
+      "license": "Open-source desktop client; KCL, engine, API and hosted terms differ",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows",
+        "Web"
+      ],
+      "installation": "Official Design Studio and CLI releases; configure approved account for hosted services",
+      "interfaces": [
+        "KCL",
+        "CLI",
+        "API",
+        "MCP",
+        "GUI"
+      ],
+      "probe": [
+        "zoo",
+        "--version"
+      ],
+      "verification": "zoo --help then export disposable KCL via documented local/hosted backend",
+      "dependencies": "API allowances and design data handling depend on feature",
+      "limitations": "API allowances and design data handling depend on feature",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 16,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW and hosted"
+    },
+    {
+      "id": "img2cad",
+      "capabilities": [
+        "image-cad",
+        "mcp",
+        "cad"
+      ],
+      "source": "https://github.com/qq456cvb/Img2CAD",
+      "docs": "https://github.com/qq456cvb/Img2CAD",
+      "license": "See upstream repository license (research codebase)",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Pin upstream checkout and Hugging Face model checkpoints (GPU recommended)",
+      "interfaces": [
+        "Python pipeline",
+        "VLM + transformer checkpoints"
+      ],
+      "probe": null,
+      "verification": "Follow upstream sample and confirm dimensional residuals and visible overlays",
+      "dependencies": "PyTorch, GPU acceleration, and downstream CAD kernel for validation",
+      "limitations": "Single-view inferred geometry lacks absolute scale and hidden-face certainty; always verify against calibrated datums",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 17,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "blender-mcp",
+      "capabilities": [
+        "mesh",
+        "mcp",
+        "render"
+      ],
+      "source": "https://github.com/ahujasid/blender-mcp",
+      "docs": "https://github.com/ahujasid/blender-mcp",
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install Blender addon and pinned mcp-for-blender",
+      "interfaces": [
+        "MCP",
+        "Blender addon"
+      ],
+      "probe": null,
+      "verification": "MCP initialize then tools/list and inspect disposable scene",
+      "dependencies": "Local script execution and optional remote assets require isolation",
+      "limitations": "Local script execution and optional remote assets require isolation",
+      "fallback": [
+        "blender"
+      ],
+      "rank": 18,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW subject to Blender"
+    },
+    {
+      "id": "lychee",
+      "capabilities": [
+        "resin",
+        "slice"
+      ],
+      "source": "https://lychee.co/",
+      "docs": "https://lychee.co/",
+      "license": "Proprietary",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official desktop download",
+      "interfaces": [
+        "GUI"
+      ],
+      "probe": null,
+      "verification": "Export test job using supported local profile and reopen in a layer viewer",
+      "dependencies": "Unattended public CLI not established; account and features vary",
+      "limitations": "Unattended public CLI not established; account and features vary",
+      "fallback": [
+        "prusaslicer"
+      ],
+      "rank": 19,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW per release"
+    },
+    {
+      "id": "chitubox",
+      "capabilities": [
+        "resin",
+        "slice"
+      ],
+      "source": "https://www.chitubox.com/",
+      "docs": "https://www.chitubox.com/",
+      "license": "Proprietary",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official download",
+      "interfaces": [
+        "GUI"
+      ],
+      "probe": null,
+      "verification": "Slice known coupon and inspect job in compatible viewer",
+      "dependencies": "Model and machine format support depend on edition and version",
+      "limitations": "Model and machine format support depend on edition and version",
+      "fallback": [
+        "uvtools"
+      ],
+      "rank": 20,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW per release"
+    },
+    {
+      "id": "moonraker",
+      "capabilities": [
+        "printer-api"
+      ],
+      "source": "https://moonraker.readthedocs.io/",
+      "docs": "https://moonraker.readthedocs.io/",
+      "license": "GPL-3.0",
+      "platforms": [
+        "Linux server; cross-platform clients"
+      ],
+      "installation": "Install Moonraker alongside compatible Klipper",
+      "interfaces": [
+        "HTTP",
+        "WebSocket"
+      ],
+      "probe": null,
+      "verification": "GET /server/info on authorized local endpoint",
+      "dependencies": "Server and firmware compatibility vary; never dispatch from discovery",
+      "limitations": "Server and firmware compatibility vary; never dispatch from discovery",
+      "fallback": [
+        "octoprint"
+      ],
+      "rank": 21,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "octoprint",
+      "capabilities": [
+        "printer-api"
+      ],
+      "source": "https://docs.octoprint.org/",
+      "docs": "https://docs.octoprint.org/",
+      "license": "AGPL-3.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official OctoPi or isolated pip installation",
+      "interfaces": [
+        "HTTP",
+        "plugins"
+      ],
+      "probe": null,
+      "verification": "GET /api/version on authorized endpoint",
+      "dependencies": "Validate plugin/firmware support and authorization before machine activity",
+      "limitations": "Validate plugin/firmware support and authorization before machine activity",
+      "fallback": [
+        "moonraker"
+      ],
+      "rank": 22,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW with supported Python and device"
+    },
+    {
+      "id": "prusa-link",
+      "capabilities": [
+        "printer-api"
+      ],
+      "source": "https://help.prusa3d.com/category/prusalink_237",
+      "docs": "https://help.prusa3d.com/category/prusalink_237",
+      "license": "Firmware-dependent project license and service terms",
+      "platforms": [
+        "Printer/host-specific; HTTP clients"
+      ],
+      "installation": "Use supported printer firmware or PrusaLink installation",
+      "interfaces": [
+        "Local HTTP",
+        "Prusa Connect services"
+      ],
+      "probe": null,
+      "verification": "Read status with authorized model-specific API credentials",
+      "dependencies": "API and features vary by printer; distinguish local and cloud",
+      "limitations": "API and features vary by printer; distinguish local and cloud",
+      "fallback": [
+        "octoprint"
+      ],
+      "rank": 23,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "bambu-printer",
+      "capabilities": [
+        "printer-api"
+      ],
+      "source": "https://wiki.bambulab.com/en/software/authorization-control",
+      "docs": "https://wiki.bambulab.com/en/software/authorization-control",
+      "license": "Proprietary firmware and service terms",
+      "platforms": [
+        "Printer/firmware-specific"
+      ],
+      "installation": "Use official supported client/mode",
+      "interfaces": [
+        "Official client and firmware-dependent interfaces"
+      ],
+      "probe": null,
+      "verification": "Confirm firmware and supported workflow in vendor documentation",
+      "dependencies": "Third-party MQTT claims are not a supported contract; preserve authorization controls",
+      "limitations": "Third-party MQTT claims are not a supported contract; preserve authorization controls",
+      "fallback": [
+        "bambu-studio"
+      ],
+      "rank": 24,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "kicad-mcp-pro",
+      "capabilities": [
+        "pcb",
+        "schematic",
+        "mcp"
+      ],
+      "source": "https://github.com/oaslananka/kicad-mcp-pro",
+      "docs": "https://oaslananka.github.io/kicad-mcp-pro/",
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uvx kicad-mcp-pro (pin exact version matching KiCad major release)",
+      "interfaces": [
+        "MCP",
+        "KiCad IPC/CLI"
+      ],
+      "probe": null,
+      "verification": "MCP initialize then tools/list and run ERC/DRC on disposable fixture",
+      "dependencies": "Local KiCad CLI and Python/uv runtime",
+      "limitations": "Review write/export tool scopes; validate ERC/DRC and Gerbers independently via kicad-cli",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 25,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "konnect",
+      "capabilities": [
+        "pcb",
+        "mcp"
+      ],
+      "source": "https://github.com/Orchis-ai-LLC/Konnect-EDA",
+      "docs": "https://konnect-eda.orchis.ai/",
+      "license": "Proprietary (free for students, hobbyists, and individuals; commercial license for businesses)",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install native plugin from publisher for matching KiCad 10 release",
+      "interfaces": [
+        "MCP",
+        "KiCad IPC and CLI"
+      ],
+      "probe": null,
+      "verification": "MCP initialize then tools/list with a disposable open KiCad project",
+      "dependencies": "Matching KiCad 10 installation with IPC API enabled",
+      "limitations": "Closed-source binary plugin; requires live KiCad 10 session for IPC PCB edits",
+      "fallback": [
+        "kicad-mcp-server",
+        "kicad"
+      ],
+      "rank": 26,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "atopile",
+      "capabilities": [
+        "pcb",
+        "schematic",
+        "code-eda"
+      ],
+      "source": "https://github.com/atopile/atopile",
+      "docs": "https://github.com/atopile/atopile",
+      "license": "See tagged upstream and dependency licenses",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install pinned ato CLI per upstream",
+      "interfaces": [
+        "CLI",
+        "ato source"
+      ],
+      "probe": [
+        "ato",
+        "--version"
+      ],
+      "verification": "ato build in pinned upstream example then native KiCad checks",
+      "dependencies": "Generation and source of truth differ by release; review synced layout",
+      "limitations": "Generation and source of truth differ by release; review synced layout",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 27,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW subject to wheels"
+    },
+    {
+      "id": "tscircuit",
+      "capabilities": [
+        "pcb",
+        "schematic",
+        "code-eda"
+      ],
+      "source": "https://github.com/tscircuit/tscircuit",
+      "docs": "https://github.com/tscircuit/tscircuit",
+      "license": "See each package license",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install pinned tscircuit package with supported Node",
+      "interfaces": [
+        "TypeScript",
+        "CLI",
+        "exports"
+      ],
+      "probe": [
+        "tsci",
+        "--help"
+      ],
+      "verification": "tsci build in disposable upstream example and verify exports",
+      "dependencies": "Review export fidelity and maintain controlling TypeScript project",
+      "limitations": "Review export fidelity and maintain controlling TypeScript project",
+      "fallback": [
+        "atopile"
+      ],
+      "rank": 28,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW subject to Node runtime"
+    },
+    {
+      "id": "kicad-happy",
+      "capabilities": [
+        "eda-review"
+      ],
+      "source": "https://github.com/aklofas/kicad-happy",
+      "docs": "https://github.com/aklofas/kicad-happy",
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install selected skill from pinned checkout",
+      "interfaces": [
+        "Skills",
+        "Python",
+        "KiCad CLI"
+      ],
+      "probe": null,
+      "verification": "Run documented review task on disposable board and confirm findings natively",
+      "dependencies": "Python 3.8+ standard library; optional KiCad CLI and ngspice for execution",
+      "limitations": "Analysis and review skill suite; verify external supplier data and confirm findings natively",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 29,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "hardware-kit",
+      "capabilities": [
+        "eda-review"
+      ],
+      "source": null,
+      "docs": null,
+      "license": "Unknown until an upstream is identified",
+      "platforms": [
+        "Unknown"
+      ],
+      "installation": "Requires project identity and official source",
+      "interfaces": [
+        "Unconfirmed"
+      ],
+      "probe": null,
+      "verification": "Confirm publisher, repository, license and supported entry point",
+      "dependencies": "Name alone did not identify a unique EDA integration",
+      "limitations": "Name alone did not identify a unique EDA integration",
+      "fallback": [
+        "kicad-happy"
+      ],
+      "rank": 30,
+      "validated": [],
+      "source_status": "unresolved identity"
+    },
+    {
+      "id": "kibot",
+      "capabilities": [
+        "pcb-release",
+        "gerber"
+      ],
+      "source": "https://github.com/INTI-CMNB/KiBot",
+      "docs": "https://github.com/INTI-CMNB/KiBot",
+      "license": "AGPL-3.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Use matching tagged container or compatible KiCad/Python install",
+      "interfaces": [
+        "CLI",
+        "YAML"
+      ],
+      "probe": [
+        "kibot",
+        "--version"
+      ],
+      "verification": "kibot -c release.kibot.yaml with pinned compatible KiCad",
+      "dependencies": "Features depend on CLI/legacy bindings and major version",
+      "limitations": "Features depend on CLI/legacy bindings and major version",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 31,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "Linux first; container elsewhere"
+    },
+    {
+      "id": "ngspice",
+      "capabilities": [
+        "spice"
+      ],
+      "source": "https://ngspice.sourceforge.io/",
+      "docs": "https://ngspice.sourceforge.io/",
+      "license": "BSD-style core; check bundled components",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official packages or platform package manager",
+      "interfaces": [
+        "CLI",
+        "shared library"
+      ],
+      "probe": [
+        "ngspice",
+        "--version"
+      ],
+      "verification": "ngspice -b -o trial.log divider.cir then compare DC voltage",
+      "dependencies": "Models and SPICE dialect, convergence and parasitics matter",
+      "limitations": "Models and SPICE dialect, convergence and parasitics matter",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 32,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "openems",
+      "capabilities": [
+        "em",
+        "signal-integrity"
+      ],
+      "source": "https://docs.openems.de/",
+      "docs": "https://docs.openems.de/",
+      "license": "GPL-3.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install matching openEMS and CSXCAD with Python or Octave bindings",
+      "interfaces": [
+        "Python",
+        "Octave",
+        "solver"
+      ],
+      "probe": [
+        "openEMS",
+        "--help"
+      ],
+      "verification": "Run official microstrip example and compare known S-parameters",
+      "dependencies": "FDTD meshing, port definitions and convergence need review",
+      "limitations": "FDTD meshing, port definitions and convergence need review",
+      "fallback": [
+        "ngspice"
+      ],
+      "rank": 33,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW via supported installation paths"
+    },
+    {
+      "id": "freerouting",
+      "capabilities": [
+        "pcb-route"
+      ],
+      "source": "https://github.com/freerouting/freerouting",
+      "docs": "https://github.com/freerouting/freerouting",
+      "license": "GPL-3.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Use official binary/JAR and documented JDK",
+      "interfaces": [
+        "GUI",
+        "CLI",
+        "DSN/SES"
+      ],
+      "probe": null,
+      "verification": "java -jar freerouting.jar --help then route disposable DSN and re-run native DRC",
+      "dependencies": "DSN/SES roundtrip may omit rules; manually review layout",
+      "limitations": "DSN/SES roundtrip may omit rules; manually review layout",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 34,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW with matching bundled JVM or Java"
+    },
+    {
+      "id": "platformio",
+      "capabilities": [
+        "firmware",
+        "embedded-build"
+      ],
+      "source": "https://docs.platformio.org/",
+      "docs": "https://docs.platformio.org/",
+      "license": "Apache-2.0 Core; platform packages vary",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install pinned PlatformIO Core in venv",
+      "interfaces": [
+        "CLI",
+        "IDE",
+        "test runner"
+      ],
+      "probe": [
+        "pio",
+        "--version"
+      ],
+      "verification": "pio run and pio test -e native in an isolated example",
+      "dependencies": "Pin platforms and libraries; upload is an authorized separate action",
+      "limitations": "Pin platforms and libraries; upload is an authorized separate action",
+      "fallback": [
+        "zephyr"
+      ],
+      "rank": 35,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "esp-idf",
+      "capabilities": [
+        "firmware",
+        "embedded-build"
+      ],
+      "source": "https://docs.espressif.com/projects/esp-idf/",
+      "docs": "https://docs.espressif.com/projects/esp-idf/",
+      "license": "Apache-2.0 core; components vary",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Use official tagged SDK and matching export script",
+      "interfaces": [
+        "idf.py",
+        "CMake",
+        "tools"
+      ],
+      "probe": [
+        "idf.py",
+        "--version"
+      ],
+      "verification": "idf.py build in pinned target example",
+      "dependencies": "Chip, SDK, bootloader and memory config must agree",
+      "limitations": "Chip, SDK, bootloader and memory config must agree",
+      "fallback": [
+        "platformio"
+      ],
+      "rank": 36,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "zephyr",
+      "capabilities": [
+        "firmware",
+        "embedded-build"
+      ],
+      "source": "https://docs.zephyrproject.org/",
+      "docs": "https://docs.zephyrproject.org/",
+      "license": "Apache-2.0 core; modules vary",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Use pinned west manifest and matching Zephyr SDK",
+      "interfaces": [
+        "west",
+        "CMake",
+        "Twister"
+      ],
+      "probe": [
+        "west",
+        "--version"
+      ],
+      "verification": "west build -b native_sim samples/hello_world from Zephyr workspace",
+      "dependencies": "Board names and west commands depend on initialized workspace",
+      "limitations": "Board names and west commands depend on initialized workspace",
+      "fallback": [
+        "platformio"
+      ],
+      "rank": 37,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW according to SDK/target"
+    },
+    {
+      "id": "wokwi",
+      "capabilities": [
+        "firmware-simulation"
+      ],
+      "source": "https://docs.wokwi.com/",
+      "docs": "https://docs.wokwi.com/",
+      "license": "Hosted commercial terms; integrations may differ",
+      "platforms": [
+        "Browser; CLI host support by release"
+      ],
+      "installation": "Official extension or CLI with approved account",
+      "interfaces": [
+        "GUI",
+        "CLI",
+        "CI"
+      ],
+      "probe": [
+        "wokwi-cli",
+        "--version"
+      ],
+      "verification": "wokwi-cli --timeout 10000 . for supported project",
+      "dependencies": "Simulated peripherals and clocks differ; review cloud data use",
+      "limitations": "Simulated peripherals and clocks differ; review cloud data use",
+      "fallback": [
+        "renode"
+      ],
+      "rank": 38,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "renode",
+      "capabilities": [
+        "firmware-simulation"
+      ],
+      "source": "https://renode.readthedocs.io/",
+      "docs": "https://renode.readthedocs.io/",
+      "license": "MIT core",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Download pinned upstream package",
+      "interfaces": [
+        "CLI",
+        "Robot Framework scripts"
+      ],
+      "probe": [
+        "renode",
+        "--version"
+      ],
+      "verification": "renode-test tests.robot on supported machine model",
+      "dependencies": "Platform models do not cover all peripheral behavior",
+      "limitations": "Platform models do not cover all peripheral behavior",
+      "fallback": [
+        "wokwi"
+      ],
+      "rank": 39,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "pico-sdk",
+      "capabilities": [
+        "firmware",
+        "embedded-build"
+      ],
+      "source": "https://github.com/raspberrypi/pico-sdk",
+      "docs": "https://github.com/raspberrypi/pico-sdk",
+      "license": "BSD-3-Clause core",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Pin SDK and toolchain per device and examples",
+      "interfaces": [
+        "CMake",
+        "C/C++"
+      ],
+      "probe": [
+        "cmake",
+        "--version"
+      ],
+      "verification": "Configure official blink example and cmake --build build",
+      "dependencies": "Confirm exact target and debug/boot workflow",
+      "limitations": "Confirm exact target and debug/boot workflow",
+      "fallback": [
+        "platformio"
+      ],
+      "rank": 40,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW with supported Arm/RISC-V tools"
+    },
+    {
+      "id": "stm32cube",
+      "capabilities": [
+        "firmware",
+        "embedded-build"
+      ],
+      "source": "https://www.st.com/en/embedded-software/stm32cube-mcu-mpu-packages.html",
+      "docs": "https://www.st.com/en/embedded-software/stm32cube-mcu-mpu-packages.html",
+      "license": "ST and component-specific terms",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install exact family package and supported toolchain",
+      "interfaces": [
+        "GUI",
+        "CMake/toolchain",
+        "HAL/LL"
+      ],
+      "probe": null,
+      "verification": "Build matching board example offline",
+      "dependencies": "HAL and middleware licenses and target startup vary",
+      "limitations": "HAL and middleware licenses and target startup vary",
+      "fallback": [
+        "zephyr"
+      ],
+      "rank": 41,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "platform_notes": "LMW subject to target and IDE"
+    },
+    {
+      "id": "jlcpcb",
+      "capabilities": [
+        "pcb-fab",
+        "pcb-assembly",
+        "quote"
+      ],
+      "source": "https://jlcpcb.com/help/article/jlcpcb-online-api-available-now",
+      "docs": "https://jlcpcb.com/help/article/jlcpcb-online-api-available-now",
+      "license": "Service terms",
+      "platforms": [
+        "Web/HTTP"
+      ],
+      "installation": "Web quoting or approved API account",
+      "interfaces": [
+        "Web",
+        "gated API"
+      ],
+      "probe": null,
+      "verification": "Model a public test job with documented current capabilities and get a quote if authorized",
+      "dependencies": "Promoted pricing excludes order-specific charges; API approval required",
+      "limitations": "Promoted pricing excludes order-specific charges; API approval required",
+      "fallback": [
+        "pcbway"
+      ],
+      "rank": 42,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "lcsc",
+      "capabilities": [
+        "component-stock",
+        "quote"
+      ],
+      "source": "https://www.lcsc.com/",
+      "docs": "https://www.lcsc.com/",
+      "license": "Service terms",
+      "platforms": [
+        "Web/HTTP"
+      ],
+      "installation": "Official catalog or account integration where offered",
+      "interfaces": [
+        "Web catalog"
+      ],
+      "probe": null,
+      "verification": "Search by exact MPN and record packaging/stock and tiers",
+      "dependencies": "LCSC retail stock is not guaranteed assembly inventory",
+      "limitations": "LCSC retail stock is not guaranteed assembly inventory",
+      "fallback": [
+        "digikey"
+      ],
+      "rank": 43,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "digikey",
+      "capabilities": [
+        "component-stock",
+        "quote"
+      ],
+      "source": "https://developer.digikey.com/",
+      "docs": "https://developer.digikey.com/",
+      "license": "Developer/service terms",
+      "platforms": [
+        "Web/HTTP"
+      ],
+      "installation": "Official API app and OAuth where available",
+      "interfaces": [
+        "Web",
+        "REST"
+      ],
+      "probe": null,
+      "verification": "Perform documented Product Information query for public MPN using approved credentials",
+      "dependencies": "Region, login and quantities affect price and stock",
+      "limitations": "Region, login and quantities affect price and stock",
+      "fallback": [
+        "mouser"
+      ],
+      "rank": 44,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "mouser",
+      "capabilities": [
+        "component-stock",
+        "quote"
+      ],
+      "source": "https://www.mouser.com/api-hub/",
+      "docs": "https://www.mouser.com/api-hub/",
+      "license": "Developer/service terms",
+      "platforms": [
+        "Web/HTTP"
+      ],
+      "installation": "Official API keys/account",
+      "interfaces": [
+        "Web",
+        "REST"
+      ],
+      "probe": null,
+      "verification": "Perform official Search API part-number query with approved credentials",
+      "dependencies": "Market, currency, pack and inventory must be checked",
+      "limitations": "Market, currency, pack and inventory must be checked",
+      "fallback": [
+        "digikey"
+      ],
+      "rank": 45,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "pcbway",
+      "capabilities": [
+        "pcb-fab",
+        "pcb-assembly",
+        "mechanical-fab",
+        "quote"
+      ],
+      "source": "https://www.pcbway.com/",
+      "docs": "https://www.pcbway.com/",
+      "license": "Service terms",
+      "platforms": [
+        "Web"
+      ],
+      "installation": "Official quote portal",
+      "interfaces": [
+        "Web"
+      ],
+      "probe": null,
+      "verification": "Review a public sample quote and current manufacturing limits",
+      "dependencies": "Engineering review may change quote; public API not established here",
+      "limitations": "Engineering review may change quote; public API not established here",
+      "fallback": [
+        "jlcpcb"
+      ],
+      "rank": 46,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "jlc3dp",
+      "capabilities": [
+        "mechanical-fab",
+        "quote"
+      ],
+      "source": "https://jlc3dp.com/",
+      "docs": "https://jlc3dp.com/",
+      "license": "Service terms",
+      "platforms": [
+        "Web/HTTP"
+      ],
+      "installation": "Official portal or confirmed JLC API account support",
+      "interfaces": [
+        "Web",
+        "gated services"
+      ],
+      "probe": null,
+      "verification": "Check process capabilities for a public sample input and compare quote assumptions",
+      "dependencies": "Geometry upload needs permission when private; machine settings proprietary",
+      "limitations": "Geometry upload needs permission when private; machine settings proprietary",
+      "fallback": [
+        "pcbway"
+      ],
+      "rank": 47,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "cadquery",
+      "capabilities": [
+        "cad",
+        "step",
+        "mesh"
+      ],
+      "source": "https://github.com/CadQuery/cadquery",
+      "docs": "https://cadquery.readthedocs.io/",
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install cadquery (or conda-forge cadquery)",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Build parametric solid, export STEP/STL, re-import and verify bounds/volume",
+      "dependencies": "Matching OCP OpenCASCADE binary wheels",
+      "limitations": "Fluent Workplane API differs from build123d; pin OCP version for reproducibility",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 48,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "cadquery"
+    },
+    {
+      "id": "openscad",
+      "capabilities": [
+        "cad",
+        "mesh"
+      ],
+      "source": "https://github.com/openscad/openscad",
+      "docs": "https://openscad.org/documentation.html",
+      "license": "GPL-2.0-or-later",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Official release or OS package manager (brew/apt)",
+      "interfaces": [
+        "GUI",
+        "CLI",
+        "SCAD DSL"
+      ],
+      "probe": [
+        "openscad",
+        "--version"
+      ],
+      "verification": "openscad -o test.stl test.scad && inspect watertightness in trimesh",
+      "dependencies": "Manifold backend recommended for faster CSG evaluation",
+      "limitations": "Mesh CSG output only (no native analytic STEP export); use B-rep CAD for precision assemblies",
+      "fallback": [
+        "build123d"
+      ],
+      "rank": 49,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "kicad-mcp-server",
+      "capabilities": [
+        "pcb",
+        "schematic",
+        "mcp"
+      ],
+      "source": "https://github.com/mixelpixx/KiCAD-MCP-Server",
+      "docs": "https://github.com/mixelpixx/KiCAD-MCP-Server",
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Clone pinned release, build TypeScript server, configure KiCad Python/CLI path",
+      "interfaces": [
+        "MCP",
+        "KiCad CLI/IPC"
+      ],
+      "probe": null,
+      "verification": "MCP initialize + tools/list and verify ERC/DRC on disposable KiCad project",
+      "dependencies": "Node.js and local KiCad 9 or 10 installation",
+      "limitations": "Open-source alternative to Konnect-EDA; validate generated board files via kicad-cli",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 50,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "kikit",
+      "capabilities": [
+        "pcb-release",
+        "gerber"
+      ],
+      "source": "https://github.com/yaqwsx/KiKit",
+      "docs": "https://yaqwsx.github.io/KiKit/",
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install into KiCad's matching Python environment (pip install kikit)",
+      "interfaces": [
+        "CLI",
+        "Python",
+        "KiCad plugin"
+      ],
+      "probe": [
+        "kikit",
+        "--version"
+      ],
+      "verification": "kikit fab jlcpcb --no-drc board.kicad_pcb out_dir on disposable fixture",
+      "dependencies": "Requires KiCad Python API compatibility",
+      "limitations": "Always run native kicad-cli DRC before panelizing or exporting fab packs",
+      "fallback": [
+        "kibot",
+        "kicad"
+      ],
+      "rank": 51,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "probe-rs",
+      "capabilities": [
+        "firmware",
+        "embedded-debug"
+      ],
+      "source": "https://github.com/probe-rs/probe-rs",
+      "docs": "https://probe.rs/",
+      "license": "MIT OR Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install pinned release via cargo-binstall or official installer",
+      "interfaces": [
+        "CLI",
+        "Rust library",
+        "DAP"
+      ],
+      "probe": [
+        "probe-rs",
+        "--version"
+      ],
+      "verification": "probe-rs list (read-only probe discovery; never flash without authorization)",
+      "dependencies": "Supported debug probe (CMSIS-DAP, ST-Link, J-Link) and USB permissions",
+      "limitations": "Hardware flashing and chip erase require explicit user authorization",
+      "fallback": [
+        "platformio"
+      ],
+      "rank": 52,
+      "validated": [],
+      "source_status": "documented; function untested"
+    }
+  ]
+}

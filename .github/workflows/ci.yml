@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run automated skill, CLI, and deterministic check tests
+        run: python3 -m unittest discover -s hardware-engineering/tests -v
+
+      - name: Run environment diagnostics smoke check
+        run: python3 hardware-engineering/scripts/engineering.py doctor

@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "kicad-mcp-pro": {
+      "command": "uvx",
+      "args": [
+        "kicad-mcp-pro"
+      ],
+      "env": {}
+    },
+    "kicad-mcp-server": {
+      "command": "node",
+      "args": [
+        "/ABSOLUTE/PATH/TO/KiCAD-MCP-Server/dist/index.js"
+      ],
+      "env": {
+        "KICAD_CLI_PATH": "kicad-cli"
+      }
+    },
+    "konnect": {
+      "command": "/ABSOLUTE/PATH/TO/konnect-eda",
+      "args": [
+        "mcp"
+      ],
+      "env": {}
+    }
+  }
+}
