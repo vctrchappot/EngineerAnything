@@ -12,6 +12,7 @@ A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, activ
 - **[Engineering Workflows](docs/workflows.md)** — End-to-end playbooks across CGI/3D (After Effects/Blender), CAD, rugged packaging, lofted ducts, FDM/SLA, CNC/laser/carbon, PCBs, firmware, control software, simulation, and robotics
 - **[CLI & Utilities Reference](docs/cli-reference.md)** — Full reference for `engineer.py`, `checks.py` (9 auditors), `cad_features.py`, `drawing.py`, `blender_studio.py`, and `benchmarks/run.py`
 - **[Toolchain, Resources & Producers Guide](docs/toolchain-guide.md)** — Machine-queryable catalogs (`tools.json` · 77 tools, `resources.json` · 22 libraries/handbooks, `producers.json` · 15 fabs/suppliers)
+- **[Phase 3 Optimization Roadmap](docs/roadmap-phase3.md)** — Next phase: Studio Container (Blender/CalculiX/ngspice/KiCad 3D), automated visual/DFM critique harness, active read-only adapters, and Maker-Checker review
 - **[Contributing](CONTRIBUTING.md)** — Extending skills, catalogs, benchmarks, and running tests
 
 ## Ecosystem & Architecture
