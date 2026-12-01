@@ -1,0 +1,8 @@
+{
+  "source": "Original synthetic orthographic fixture. Thickness comes from a separate benchmark datum.",
+  "datum_pixels": 100,
+  "datum_mm": 10,
+  "outline_px": [40, 40, 520, 340],
+  "holes_px": [[120, 120, 24], [440, 120, 24], [120, 260, 24], [440, 260, 24]],
+  "thickness_mm": 4
+}

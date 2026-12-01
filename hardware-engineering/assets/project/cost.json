@@ -1,0 +1,16 @@
+{
+  "currency": "USD",
+  "requested_units": 1,
+  "budget": null,
+  "lines": [
+    {
+      "item": "Manufacturing",
+      "needed": 1,
+      "minimum": 1,
+      "pack": 1,
+      "tiers": [],
+      "source": "",
+      "as_of": ""
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes
+1,PART-1,Replace with mechanical or electronic item,TBD,TBD,TBD,1,TBD,TBD,,1,1,USD,,,YYYY-MM-DD,Verify MPN and stock before prototype release

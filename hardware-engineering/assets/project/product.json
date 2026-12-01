@@ -1,0 +1,20 @@
+{
+  "revision": "0.1.0",
+  "domain": "mechanical",
+  "processes": [],
+  "firmware": false,
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "statement": "Replace with user objective",
+      "criterion": "Replace with measurable criterion and units",
+      "source": "Product brief",
+      "method": "Replace with test or inspection method",
+      "critical": true,
+      "stage": "digital"
+    }
+  ],
+  "assumptions": [],
+  "unknowns": [],
+  "preferences": []
+}
