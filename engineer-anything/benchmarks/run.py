@@ -149,6 +149,12 @@ def docker_run(image, mounts, shell_cmd, hostname=None):
     cmd = ["docker", "run", "--rm", "--network", "none", *(["--hostname", hostname] if hostname else [])]
     for host_path, container_path, mode in mounts:
         cmd.extend(["-v", f"{Path(host_path).resolve()}:{container_path}:{mode}"])
+    # Containers run as root; on Linux hosts their files in rw bind mounts would stay root-owned and
+    # undeletable by the caller (Docker Desktop hides this). Hand ownership back, keep the exit code.
+    rw = [c for _, c, mode in mounts if mode == "rw"]
+    if rw and hasattr(os, "getuid") and os.getuid() != 0:
+        owner = f"{os.getuid()}:{os.getgid()}"
+        shell_cmd = (f"rc=0; ( {shell_cmd} ) || rc=$?; chown -R {owner} {' '.join(rw)} 2>/dev/null || true; exit $rc")
     cmd.extend([image, "sh", "-ec", shell_cmd])
     return run_cmd(cmd)
 
