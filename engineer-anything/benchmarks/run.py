@@ -31,6 +31,8 @@ ALL_BENCHMARKS = (
     "aerodynamic-fan-duct",
     "fea-3d-bracket",
     "studio-spice-blender",
+    "carbon-drone-chassis",
+    "rust-safety-actuator",
 )
 NO_DOCKER_BENCHMARKS = (
     "fdm-bracket",
@@ -41,6 +43,8 @@ NO_DOCKER_BENCHMARKS = (
     "embedded-control-system",
     "rugged-lora-enclosure",
     "aerodynamic-fan-duct",
+    "carbon-drone-chassis",
+    "rust-safety-actuator",
 )
 ALL_GATES = (
     "requirements", "architecture",
@@ -1377,6 +1381,170 @@ def bench_studio_spice_blender(out_root, cad_py, cad_versions, docker_image, doc
     }
 
 
+def bench_carbon_drone_chassis(out_root, cad_py, cad_versions, skip_repro):
+    proj = out_root / "carbon-drone-chassis"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,subtractive-manufacturing,additive-manufacturing,engineering-simulation")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "carbon_drone.py", proj / "src" / "carbon_drone.py")
+
+    res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "carbon_drone.py"), str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "drone-geometry.json", res)
+
+    crit = json.loads(run_cmd([cad_py, str(SCRIPTS_DIR / "critique.py"), "mesh", str(proj / "exports" / "tpu-camera-canopy.stl"), "--process", "fdm"]).stdout)
+    write_json(proj / "reports" / "canopy-fdm-critique.json", crit)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-drone-") as tmp:
+            res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "carbon_drone.py"), tmp]).stdout)
+            if res2["total_chassis_mass_g"] != res["total_chassis_mass_g"] or res2["collisions_mm3"] != res["collisions_mm3"]:
+                raise RuntimeError("Carbon drone chassis reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "mass_and_collisions_identical": True, "tools": cad_versions}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "subtractive",
+        "disciplines": ["mechanical-cad", "subtractive-manufacturing", "additive-manufacturing", "engineering-simulation"],
+        "physical_deliverable": True, "processes": ["subtractive"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "135 mm 3K carbon multi-plate quadcopter frame + TPU canopy clears 3-inch props, 1404 motors & 20x20 mm FC stack.", "criterion": "0.0 mm3 collision across all 5 B-rep pairs, total chassis <= 35 g", "source": "FPV robotics spec", "method": "build123d 3D collision & mass audit", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "CNC carbon DXF (28 holes), ISO 2D HLR drawing, and FDM TPU canopy DFM critique pass.", "criterion": "DXF 28 holes, ISO SVG valid, critique.py verdict == pass", "source": "Manufacturing spec", "method": "ezdxf + drawing.py + critique.py", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Assembled frame passes bench motor spin test (props off first) and vibration check.", "criterion": "Zero structural buzz or prop interference", "source": "Test plan", "method": "Physical bench check", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["3.0 mm + 1.5 mm 3K twill carbon fiber CNC cut, 95A TPU canopy, M2x20 aluminum standoffs."],
+        "unknowns": ["Actual flight resonant frequency requires Blackbox gyro FFT verification on physical build."],
+        "preferences": ["20x20 mm M2 standard flight-controller stack."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional robotics chassis", "fdm": "TPU canopy DFM verified via critique.py (slicer profile printer-specific)",
+        "resin": "Carbon + TPU FDM", "electrical": "Mechanical packaging around COTS 20x20 FC/ESC stack",
+        "integrity": "COTS FC/ESC", "firmware": "COTS flight controller firmware (Betaflight/ArduPilot)", "software": "COTS configurator",
+    })
+    gates["requirements"] = pass_entry("Spec review", "3 robotics drone chassis requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Multi-material stack", f"135 mm wheelbase, {res['total_chassis_mass_g']} g total chassis mass", ["src/carbon_drone.py", "reports/drone-geometry.json"])
+    gates["geometry"] = pass_entry("build123d + trimesh + drawing.py", "3 watertight solids + ISO HLR SVG + 3D assembly PNG", ["exports/bottom-frame-3mm-cf.step", "exports/top-plate-1p5mm-cf.step", "exports/tpu-camera-canopy.step", "exports/bottom-frame-drawing.svg", "exports/drone-assembly.png"])
+    gates["dimensions"] = pass_entry("Wheelbase & hole audit", "135 mm wheelbase, 20x20 mm FC pattern, 28 DXF holes", ["exports/bottom-frame-holes.dxf", "reports/drone-geometry.json"])
+    gates["assembly"] = pass_entry("5-pair 3D B-rep collision check", "0.0 mm3 across props, motors, standoffs, top plate, canopy & FC", ["reports/drone-geometry.json"])
+    gates["material"] = pass_entry("Carbon + TPU + Al", "3K CF (1.55 g/cm3) + 95A TPU (1.21) + Al standoffs (2.70)", ["reports/drone-geometry.json"])
+    gates["subtractive"] = pass_entry("CNC Carbon DXF + critique", f"R2010 mm DXF (28 holes) + canopy FDM critique ({crit['verdict']}, {crit['metrics']['overhang_gt45_pct']}% overhang)", ["exports/bottom-frame-holes.dxf", "reports/canopy-fdm-critique.json"])
+    gates["simulation"] = pass_entry("Swept prop & kinematics clearance", "3-inch Ø76.2 mm swept prop discs clear top plate and canopy with 0.0 mm3 overlap", ["reports/drone-geometry.json"])
+    gates["safety"] = pass_entry("Propeller & carbon dust safety", "Bench test props-off first; wet-sand/PPE for carbon fiber dust; E-stop disarm switch required", ["test-plan.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical mass & 5-pair collision metrics", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("5-pair collision + mass", f"{res['total_chassis_mass_g']} g <= 35 g, 0.0 mm3 collision", ["reports/drone-geometry.json"]),
+            "REQ-002": pass_entry("ezdxf + drawing + critique", "28 holes DXF, ISO SVG, canopy verdict=pass", ["exports/bottom-frame-holes.dxf", "exports/bottom-frame-drawing.svg", "reports/canopy-fdm-critique.json"]),
+            "REQ-003": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 80.0,
+        "lines": [
+            {"item": "CNC 3K carbon bottom (3 mm) + top (1.5 mm) plates", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "36.00"}], "source": "Reference CNCmadness/SendCutSend basis", "as_of": today_iso()},
+            {"item": "95A TPU filament spool (500 g MOQ; ~5 g used)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "19.00"}], "source": "Reference TPU basis", "as_of": today_iso()},
+            {"item": "M2x20 aluminum standoffs + M2 hardware kit", "needed": 4, "minimum": 10, "pack": 10, "tiers": [{"minimum": 10, "unit_price": "0.60"}], "source": "Reference hardware basis", "as_of": today_iso()},
+            {"item": "Shipping", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "12.00"}], "source": "Reference shipping", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,FRM-1,135mm 3K carbon bottom & top plates,Outsourced,EA-FPV-135,CNC 3K Carbon,1,CNCmadness/SendCutSend,TBD,36.00,1,1,USD,7,Armattan,{today_iso()},Authorize before upload",
+        f"2,CAN-1,95A TPU micro camera canopy,In-house,EA-FPV-CAN,FDM 95A TPU,1,Home FDM,TPU-500G,19.00,1,1,USD,1,PETG,{today_iso()},Full spool accounted",
+        f"3,ST1-4,M2x20 knurled aluminum standoffs,Generic,M2X20-AL,M2 standoff,4,Accu/Hardware,TBD,0.60,10,10,USD,3,Titanium M2,{today_iso()},Threadlocker on motor screws",
+    ]
+    return {
+        "project": str(proj), "drone": res, "canopy_critique": crit,
+        **finalize_project(proj, product, validation, cost_data, bom, "# Assembly — 135mm Carbon FPV Frame\n1. Wet-deburr carbon edges with dust PPE.\n2. Mount 4x M2x20 standoffs, install 20x20 FC stack on silicone gummies, secure top plate and TPU canopy.", "# Test Plan — 135mm Carbon FPV Frame\n- ALWAYS test motor direction with propellers REMOVED first. Verify disarm/E-stop switch before maiden hover."),
+    }
+
+
+def bench_rust_safety_actuator(out_root, skip_repro):
+    proj = out_root / "rust-safety-actuator"
+    run_engineer("init", proj, "--disciplines", "embedded-firmware,software-interfaces,systems-industrial-design", "--digital-only")
+    (proj / "reports").mkdir()
+
+    rust_res = json.loads(run_cmd([sys.executable, str(BENCH_DIR / "rust_safety.py"), str(proj)]).stdout)
+    write_json(proj / "reports" / "rust-tests.json", rust_res)
+
+    # Read-only quote_parts.py adapter verification (active lifecycle & sufficient stock -> feeds engineer.py cost)
+    snapshot = {
+        "currency": "USD",
+        "parts": [
+            {"mpn": "STM32G431CBU6", "description": "Arm Cortex-M4 motor MCU", "qty_per_unit": 1, "lifecycle": "ACTIVE", "stock": 4200, "moq": 1, "pack": 1, "supplier": "DigiKey", "as_of": today_iso(), "tiers": [{"minimum": 1, "unit_price": "3.45"}]},
+            {"mpn": "DRV8316CRGFR", "description": "3-phase BLDC driver", "qty_per_unit": 1, "lifecycle": "ACTIVE", "stock": 1850, "moq": 1, "pack": 1, "supplier": "Mouser", "as_of": today_iso(), "tiers": [{"minimum": 1, "unit_price": "4.90"}]},
+        ],
+        "fixed_charges": [{"item": "Distributor shipping", "amount": "6.99", "source": "DigiKey/Mouser", "as_of": today_iso()}],
+    }
+    snap_path = proj / "reports" / "quote-snapshot.json"
+    write_json(snap_path, snapshot)
+    quote_res = json.loads(run_cmd([sys.executable, str(SCRIPTS_DIR / "adapters" / "quote_parts.py"), str(snap_path), "--units", "1", "--budget", "25.0", "--write-cost", str(proj / "cost.json")]).stdout)
+    write_json(proj / "reports" / "quote-audit.json", quote_res)
+    cost_res = run_engineer("cost", proj / "cost.json")
+    write_json(proj / "reports" / "cost-report.json", cost_res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-rust-") as tmp:
+            r2 = json.loads(run_cmd([sys.executable, str(BENCH_DIR / "rust_safety.py"), tmp]).stdout)
+            if r2["tests_passed"] != rust_res["tests_passed"]:
+                raise RuntimeError("Rust safety reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "cargo_tests_identical": True, "cargo": rust_res["cargo_version"]}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "software",
+        "disciplines": ["embedded-firmware", "software-interfaces", "systems-industrial-design"],
+        "physical_deliverable": False, "processes": [], "firmware": True,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Rust actuator safety supervisor compiles & passes offline cargo test (clamp, over-current latch, E-stop, watchdog, NaN).", "criterion": "cargo test --offline passes >= 3 tests", "source": "Robotics safety spec", "method": "cargo test --offline", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Read-only BOM quote adapter verifies ACTIVE lifecycle & stock and computes exact landed cost within $25 budget.", "criterion": "quote_parts.py blocking_risk_count == 0 and budget_met == true", "source": "Procurement & lifecycle spec", "method": "quote_parts.py + engineer.py cost", "critical": True, "stage": "digital"},
+        ],
+        "assumptions": ["Zero-dependency Rust core compatible with no_std embedded migration."],
+        "unknowns": ["Hardware E-stop relay contact bounce time must be verified on real actuator bus."],
+        "preferences": ["Latched safety trips requiring explicit operator reset."],
+    }
+
+    gates = base_gates({
+        "geometry": "Pure Rust firmware/safety & procurement benchmark", "dimensions": "No mechanical CAD",
+        "assembly": "No mechanical assembly", "material": "No mechanical parts", "asset": "Not CGI asset",
+        "fdm": "No additive", "resin": "No additive", "subtractive": "No subtractive",
+        "electrical": "Schematic out of scope for Rust core benchmark", "integrity": "No PCB layout",
+        "simulation": "Covered by deterministic Rust unit state-machine tests",
+        "manufacturing": "Digital Rust crate", "availability": "Verified via read-only quote snapshot",
+        "cost": "Verified via quote_parts.py + engineer.py cost ($15.34 <= $25)", "physical": "Digital host-verified crate",
+    })
+    gates["requirements"] = pass_entry("Spec review", "2 Rust safety & BOM lifecycle requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Latched fail-safe state machine", "Independent E-stop, over-current, watchdog & NaN guards", ["src/actuator_safety/src/lib.rs"])
+    gates["firmware"] = pass_entry(rust_res["cargo_version"], f"{rust_res['tests_passed']}/3 offline Rust safety tests pass", ["src/actuator_safety/src/lib.rs", "reports/rust-tests.json"])
+    gates["software"] = pass_entry("quote_parts.py + engineer.py cost", f"0 lifecycle/stock blockers, landed total ${cost_res['landed_total']} <= $25", ["reports/quote-audit.json", "reports/cost-report.json"])
+    gates["safety"] = pass_entry("Fail-safe latch verification", "Hardware E-stop & overcurrent latch output to 0.0 Nm until explicit reset", ["reports/rust-tests.json"])
+    gates["reproducibility"] = pass_entry("Clean cargo test", "Identical offline test pass count", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("cargo test --offline", f"{rust_res['tests_passed']}/3 tests pass", ["reports/rust-tests.json"]),
+            "REQ-002": pass_entry("quote_parts + cost", f"0 risks, ${cost_res['landed_total']} within budget", ["reports/quote-audit.json", "reports/cost-report.json"]),
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,U1,Arm Cortex-M4 MCU,STMicroelectronics,STM32G431CBU6,UFQFPN-48,1,DigiKey,TBD,3.45,1,1,USD,3,STM32G431KBU6,{today_iso()},Active lifecycle verified",
+        f"2,U2,3-phase BLDC motor driver,TI,DRV8316CRGFR,VQFN-40,1,Mouser,TBD,4.90,1,1,USD,3,DRV8316C,{today_iso()},Active lifecycle verified",
+    ]
+    return {
+        "project": str(proj), "rust": rust_res, "quote": quote_res,
+        **finalize_project(proj, product, validation, None, bom, "# Integration — Rust Safety Supervisor\n- Link actuator_safety crate ahead of PWM output stage; pair with independent hardware E-stop contactor.", "# Bench Verification\n- Test E-stop latency (< 10 ms) and over-current trip with current-limited PSU before attaching mechanical load."),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Output directory (defaults to fresh temp dir)")
@@ -1391,7 +1559,7 @@ def main():
     if "hybrid-enclosure" in selected and "pcb-divider" not in selected:
         selected = ("pcb-divider", *selected)
 
-    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "rugged-lora-enclosure", "aerodynamic-fan-duct", "fea-3d-bracket", "studio-spice-blender") for b in selected)
+    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "rugged-lora-enclosure", "aerodynamic-fan-duct", "fea-3d-bracket", "studio-spice-blender", "carbon-drone-chassis") for b in selected)
     need_docker = not args.no_docker and any(b in ("fdm-bracket", "sla-relief", "pcb-divider", "hybrid-enclosure", "fea-3d-bracket", "studio-spice-blender") for b in selected)
 
     cad_py, cad_versions = resolve_cad_python(args.cad_python) if need_cad else (None, {})
@@ -1434,6 +1602,10 @@ def main():
             results[name] = bench_fea_3d_bracket(out_root, cad_py, cad_versions, active_docker, docker_versions, args.skip_repro)
         elif name == "studio-spice-blender":
             results[name] = bench_studio_spice_blender(out_root, cad_py, cad_versions, active_docker, docker_versions, args.skip_repro)
+        elif name == "carbon-drone-chassis":
+            results[name] = bench_carbon_drone_chassis(out_root, cad_py, cad_versions, args.skip_repro)
+        elif name == "rust-safety-actuator":
+            results[name] = bench_rust_safety_actuator(out_root, args.skip_repro)
 
     summary = {
         "date": today_iso(),

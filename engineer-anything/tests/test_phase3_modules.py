@@ -110,5 +110,60 @@ class Phase3ModuleTests(unittest.TestCase):
             self.assertTrue(data["bom_reference"], f"{name} missing bom_reference")
 
 
+    def test_fetch_eda_part_and_pcb_review_and_quote_parts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            # 1. Offline KiCad footprint audit
+            fp = t / "R_0603.kicad_mod"
+            fp.write_text(
+                '(footprint "R_0603" (fp_text reference "REF**" (layer "F.SilkS")) '
+                '(fp_line (layer "F.CrtYd")) (fp_line (layer "F.Fab")) '
+                '(pad "1" smd roundrect) (pad "2" smd roundrect) (model "R_0603.step"))\n',
+                encoding="utf-8",
+            )
+            p_fp = subprocess.run(
+                [sys.executable, str(SKILL_DIR / "scripts" / "adapters" / "fetch_eda_part.py"), "audit-footprint", str(fp)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+            )
+            self.assertEqual(json.loads(p_fp.stdout)["total_pads"], 2)
+
+            # 2. quote_parts blocks NRND/EOL and passes ACTIVE
+            snap = t / "snap.json"
+            snap.write_text(json.dumps({
+                "currency": "USD",
+                "parts": [{"mpn": "OLD-IC", "lifecycle": "EOL", "stock": 500, "moq": 1, "tiers": [{"minimum": 1, "unit_price": "1.00"}]}],
+            }), encoding="utf-8")
+            p_q = subprocess.run(
+                [sys.executable, str(SKILL_DIR / "scripts" / "adapters" / "quote_parts.py"), str(snap)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            self.assertEqual(p_q.returncode, 2)
+            self.assertEqual(json.loads(p_q.stdout)["blocking_risk_count"], 1)
+
+            # 3. pcb_review blocks undersized track width (< 0.127 mm)
+            pcb = t / "bad.kicad_pcb"
+            pcb.write_text(
+                '(kicad_pcb (net 1 "GND") (gr_rect (start 0 0) (end 20 20) (layer "Edge.Cuts")) '
+                '(segment (start 1 1) (end 5 1) (width 0.08) (layer "F.Cu")))\n',
+                encoding="utf-8",
+            )
+            p_pcb = subprocess.run(
+                [sys.executable, str(SKILL_DIR / "scripts" / "pcb_review.py"), str(pcb)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            self.assertEqual(p_pcb.returncode, 2)
+            self.assertFalse(json.loads(p_pcb.stdout)["pass"])
+
+    def test_eval_skills_budgets_and_bilingual_routing(self):
+        p_ev = subprocess.run(
+            [sys.executable, str(SKILL_DIR / "scripts" / "eval_skills.py")],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+        )
+        out = json.loads(p_ev.stdout)
+        self.assertTrue(out["pass"])
+        self.assertEqual(out["prompt_recall"], 1.0)
+        self.assertLess(out["estimated_discovery_tokens"], 1500)
+
+
 if __name__ == "__main__":
     unittest.main()
