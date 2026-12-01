@@ -1,4 +1,4 @@
-"""End-to-end integration test executing all 10 EngineerAnything benchmarks."""
+"""End-to-end integration test executing all 12 EngineerAnything benchmarks."""
 import json
 import shutil
 import subprocess
@@ -23,15 +23,15 @@ def _has_cad_env():
     return False
 
 
-def _has_bench_docker():
+def _docker_mode():
     docker = shutil.which("docker")
     if not docker:
-        return False
-    p = subprocess.run(
-        [docker, "image", "inspect", "hardware-engineering-bench:debian13"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    return p.returncode == 0
+        return "none"
+    for img, mode in (("engineer-anything-studio:debian13", "studio"), ("hardware-engineering-bench:debian13", "bench")):
+        p = subprocess.run([docker, "image", "inspect", img], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if p.returncode == 0:
+            return mode
+    return "none"
 
 
 class BenchmarkIntegrationTests(unittest.TestCase):
@@ -39,26 +39,34 @@ class BenchmarkIntegrationTests(unittest.TestCase):
     def test_end_to_end_benchmarks(self):
         with tempfile.TemporaryDirectory(prefix="ea-bench-test-") as tmp:
             out_dir = Path(tmp) / "out"
+            mode = _docker_mode()
             cmd = [sys.executable, str(RUN_BENCH), "--output", str(out_dir), "--skip-repro"]
-            full = _has_bench_docker()
-            if not full:
+            if mode == "none":
                 cmd.append("--no-docker")
-            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            self.assertEqual(proc.returncode, 0, f"Benchmark runner failed:\n{proc.stderr}\n{proc.stdout}")
-            summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
-            expected = (
-                [
-                    "fdm-bracket", "sla-relief", "image-plate", "pcb-divider",
-                    "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
-                    "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
-                ]
-                if full else
-                [
+                expected = [
                     "fdm-bracket", "sla-relief", "image-plate", "cgi-fighter-jet",
                     "cnc-mounting-plate", "embedded-control-system",
                     "rugged-lora-enclosure", "aerodynamic-fan-duct",
                 ]
-            )
+            elif mode == "bench":
+                expected = [
+                    "fdm-bracket", "sla-relief", "image-plate", "pcb-divider",
+                    "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
+                    "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
+                ]
+                for b in expected:
+                    cmd.extend(["--bench", b])
+            else:
+                expected = [
+                    "fdm-bracket", "sla-relief", "image-plate", "pcb-divider",
+                    "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
+                    "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
+                    "fea-3d-bracket", "studio-spice-blender",
+                ]
+
+            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.assertEqual(proc.returncode, 0, f"Benchmark runner failed:\n{proc.stderr}\n{proc.stdout}")
+            summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
             self.assertEqual(summary["benchmarks_passed"], expected)
             for name in expected:
                 entry = summary["results"][name]

@@ -35,17 +35,22 @@ A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, activ
 
 ### Curated Machine-Queryable Knowledge & Resource Catalogs
 
-- **[`tools.json`](engineer-anything/assets/tools.json) (77 tools):** CLIs, CAD/CGI/EDA/Sim/Firmware apps, libraries, MCP servers, official download URLs, package-manager commands (`brew`/`apt`/`winget`/`uv`/`npm`), verification fixtures, and strict verified-vs-untested status (**8 runtime-verified**).
+- **[`tools.json`](engineer-anything/assets/tools.json) (77 tools):** CLIs, CAD/CGI/EDA/Sim/Firmware apps, libraries, MCP servers, official download URLs, package-manager commands (`brew`/`apt`/`winget`/`uv`/`npm`), verification fixtures, and strict verified-vs-untested status (**12 runtime-verified:** `build123d`, `trimesh`, `pygltflib`, `ezdxf`, `kicad`, `prusaslicer`, `gmsh`, `scipy`, `ngspice`, `blender`, `clang`, `nodejs`).
 - **[`resources.json`](engineer-anything/assets/resources.json) (22 libraries & handbooks):** McMaster-Carr, MISUMI, GrabCAD, TraceParts, Noctua 3D STEPs, Raspberry Pi STEPs, Adafruit CAD Parts, Ruthex/CNC Kitchen heat-set specs, KiCad 3D Packages, SnapMagic, Ultra Librarian, `easyeda2kicad`, Octopart/Nexar, Poly Haven, ambientCG, Kenney, Quaternius, Khronos glTF, Hunyuan3D/TRELLIS, Parker O-Ring Handbook, ISO 2768, MatWeb.
 - **[`producers.json`](engineer-anything/assets/producers.json) (15 producers & distributors):** JLCPCB, PCBWay, Eurocircuits, AISLER, OSH Park, SendCutSend, JLC3DP/JLCNC, Xometry, Fractory, Craftcloud, CNCmadness/Armattan Carbon Fiber, DigiKey, Mouser, LCSC, Accu.
+- **[`assets/circuits/`](engineer-anything/assets/circuits/README.md):** Verified reusable reference circuit blocks (1 kHz RC anti-aliasing filter verified in `ngspice`, USB-C 5V+ESD, 3.3V LDO, 1S LiPo charger/protection).
 
 ### Reusable Precision Modules (`engineer-anything/scripts/`)
 
 - **`engineer.py`** — `doctor`, `discover`, `resources`, `producers`, `sync`/`install`, `init`, `validate` (22 gates), `cost` (MOQ/pack rounding), `manifest`, `verify`
 - **`checks.py`** — 9 stdlib auditors: `tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit` (`.glb`/`.obj`)
-- **`cad_features.py`** — Reusable `build123d` feature primitives: Ruthex M2–M5 heat-set insert bosses, Parker ORD-5700 O-ring sealing glands, swelled LiPo keepouts, USB-C plug boot & SMA bulkhead cutouts, Noctua 40–140 mm fan flanges, and S-curve lofted aerodynamic ducts
-- **`drawing.py`** — True OCCT Hidden-Line-Removal (`HLR`) **ISO 2D multi-view technical SVG drawing generator** (Top, Front, Right, Isometric + dashed hidden edges, dimension callouts, third-angle symbol & ISO 2768 title block)
-- **`blender_studio.py`** — Headless Blender `bpy` 3-point studio render (PBR / Clay+Wireframe), quad/N-gon/non-manifold/UV topology audit & `.glb`/`.usdc` export
+- **`fea_check.py`** — Real 3D linear-elasticity FEM (`Gmsh` STEP tetrahedral meshing + `SciPy` sparse solve + reaction equilibrium + mesh convergence)
+- **`spice_check.py`** — Real `ngspice` DC/AC/transient batch simulator & assertion verifier
+- **`critique.py`** — Automated FDM/CGI mesh DFM critic & adversarial Maker-Checker JSON review-contract validator
+- **`cad_features.py`** — Reusable `build123d` feature primitives (Ruthex M2–M5 heat-set bosses, Parker ORD-5700 O-ring glands, swelled LiPo keepouts, USB-C/SMA cutouts, Noctua flanges, S-curve lofted ducts)
+- **`drawing.py`** — True OCCT Hidden-Line-Removal (`HLR`) **ISO 2D multi-view technical SVG drawing generator**
+- **`blender_studio.py`** — Headless Blender 4.3 `bpy` Cycles 3-point studio render (`pbr` / `clay` / `clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
+- **`adapters/fetch_pbr.py`** — Read-only Poly Haven CC0 public API search & SHA-256 verified downloader
 
 ## Quickstart
 
@@ -69,11 +74,11 @@ python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 python3 -m unittest discover -s engineer-anything/tests -v
 ```
 
-## Verified end-to-end benchmarks (10 / 10 passing)
+## Verified end-to-end benchmarks (12 / 12 passing)
 
 See [`engineer-anything/benchmarks/README.md`](engineer-anything/benchmarks/README.md):
 
-1. `fdm-bracket` · 2. `sla-relief` · 3. `image-plate` · 4. `pcb-divider` · 5. `hybrid-enclosure` · 6. `cgi-fighter-jet` (After Effects `.glb`/`.obj`) · 7. `cnc-mounting-plate` (`DXF` + `STEP` + structural SF) · 8. `embedded-control-system` (C11 `clang` + Node.js ICD + thermal/PID sim) · 9. **`rugged-lora-enclosure`** (heat-set inserts, Parker O-ring groove, swelled LiPo keepout, SMA/USB-C + ISO 2D SVG drawing) · 10. **`aerodynamic-fan-duct`** (120 mm Noctua flange → offset 70 mm S-curve lofted duct + ISO 2D SVG drawing)
+1. `fdm-bracket` · 2. `sla-relief` · 3. `image-plate` · 4. `pcb-divider` · 5. `hybrid-enclosure` · 6. `cgi-fighter-jet` (After Effects `.glb`/`.obj`) · 7. `cnc-mounting-plate` (`DXF` + `STEP` + structural SF) · 8. `embedded-control-system` (C11 `clang` + Node.js ICD + thermal/PID sim) · 9. `rugged-lora-enclosure` (heat-set inserts, Parker O-ring groove, swelled LiPo keepout, SMA/USB-C + ISO 2D SVG drawing) · 10. `aerodynamic-fan-duct` (120 mm Noctua flange → offset 70 mm S-curve lofted duct + ISO 2D SVG drawing) · 11. **`fea-3d-bracket`** (real 3D `Gmsh 4.13` + `SciPy` FEM with mesh convergence + ISO drawing + Maker-Checker approval) · 12. **`studio-spice-blender`** (real `ngspice 44.2` DC/AC/transient filter verification + real headless `Blender 4.3.2` Cycles PBR studio render & topology audit)
 
 ## Safety & authorization boundaries
 
