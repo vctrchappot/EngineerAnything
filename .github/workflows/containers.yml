@@ -1,7 +1,8 @@
 name: Containers + full benchmarks
 
 # Builds the Studio (KiCad, PrusaSlicer, Gmsh, ngspice, Blender) and Firmware/EDA (PlatformIO,
-# Renode, Freerouting) images on x86_64 and runs all 15 benchmarks with clean-rebuild checks.
+# Renode, Freerouting) images on x86_64 and runs all 15 benchmarks with clean-rebuild checks, then
+# verifies printer_link.py against real OctoPrint (Virtual Printer) and Moonraker in a third image.
 # Heavy (~10 GB of images), so it runs on demand, weekly, and when container/EDA/firmware inputs change.
 on:
   workflow_dispatch:
@@ -13,12 +14,16 @@ on:
       - "engineer-anything/benchmarks/Dockerfile*"
       - "engineer-anything/benchmarks/mcu_node/**"
       - "engineer-anything/scripts/eda/**"
+      - "engineer-anything/scripts/adapters/printer_link.py"
+      - "engineer-anything/benchmarks/printers/**"
       - ".github/workflows/containers.yml"
   pull_request:
     paths:
       - "engineer-anything/benchmarks/Dockerfile*"
       - "engineer-anything/benchmarks/mcu_node/**"
       - "engineer-anything/scripts/eda/**"
+      - "engineer-anything/scripts/adapters/printer_link.py"
+      - "engineer-anything/benchmarks/printers/**"
       - ".github/workflows/containers.yml"
 
 concurrency:
@@ -65,6 +70,15 @@ jobs:
       - name: Run all 15 benchmarks with reproducibility checks
         run: python3 engineer-anything/benchmarks/run.py --python "$(command -v python3)" --output "${{ runner.temp }}/ea-full"
 
+      - name: Build printer-host simulation image (OctoPrint + Virtual Printer, Moonraker)
+        run: docker build -t engineer-anything-printers:debian13 -f engineer-anything/benchmarks/Dockerfile.printers engineer-anything/benchmarks
+
+      - name: Verify printer_link.py against real OctoPrint / Moonraker (benchmark #15 lid G-code)
+        run: |
+          python3 engineer-anything/benchmarks/printers/verify_printers.py \
+            "${{ runner.temp }}/ea-full/mcu-env-node/exports/enclosure/enclosure-lid.gcode" \
+            --min-layers 50 --out "${{ runner.temp }}/ea-full/printer-verify.json"
+
       - name: Upload benchmark evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,6 +86,7 @@ jobs:
           name: benchmarks-full
           path: |
             ${{ runner.temp }}/ea-full/summary.json
+            ${{ runner.temp }}/ea-full/printer-verify.json
             ${{ runner.temp }}/ea-full/*/reports
             ${{ runner.temp }}/ea-full/*/validation.json
             ${{ runner.temp }}/ea-full/mcu-env-node/exports/fab
