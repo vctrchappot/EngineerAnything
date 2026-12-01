@@ -172,7 +172,7 @@
       ],
       "verification": "kicad-cli sch erc --exit-code-violations board.kicad_sch; kicad-cli pcb drc --exit-code-violations board.kicad_pcb",
       "dependencies": "Matching KiCad symbol and footprint libraries (kicad-symbols, kicad-footprints)",
-      "limitations": "IPC API capabilities vary across KiCad 9 vs 10; separate authoring from CLI verification",
+      "limitations": "IPC API capabilities vary across KiCad 9 vs 10; separate authoring from CLI verification; KiCad 9.0.2 pcbnew SWIG: after ImportSpecctraSES, Delete() or m_Uuid access BOARD.Tracks()/FOOTPRINT.Zones() can become non-iterable -> run each pcbnew step in a fresh process and edit tracks at text level (scripts/eda/pcb_text.py); pcbnew assigns random KIIDs, so canonicalize before comparing/routing",
       "fallback": [
         "atopile"
       ],
@@ -189,6 +189,19 @@
             "kicad-cli pcb drc (0 violations, 0 unconnected)",
             "XML netlist parity",
             "Gerber/drill/CPL/SVG/STEP export"
+          ]
+        },
+        {
+          "version": "9.0.2+dfsg-1",
+          "environment": "Docker debian:13-slim arm64 (engineer-anything-firmware:debian13, benchmarks/Dockerfile.firmware), --network none",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/run.py --bench mcu-env-node",
+          "checks": [
+            "JSON -> .kicad_sch generation (scripts/eda/sch_gen.py), ERC 0 violations",
+            "netlist -> .kicad_pcb via pcbnew Python (scripts/eda/pcb_gen.py), KIID-linked footprints",
+            "pcb drc --schematic-parity: 0 violations, 0 unconnected, 0 parity on a 32-part STM32 board",
+            "Specctra DSN export / SES import, zone fill",
+            "Gerber (9 layers) / Excellon / CPL / BOM / STEP / PDF export"
           ]
         }
       ],
@@ -829,15 +842,28 @@
         "WebSocket"
       ],
       "probe": null,
-      "verification": "GET /server/info on authorized local endpoint",
+      "verification": "benchmarks/printers/verify_printers.py (Moonraker without Klipper)",
       "dependencies": "Server and firmware compatibility vary; never dispatch from discovery",
-      "limitations": "Server and firmware compatibility vary; never dispatch from discovery",
+      "limitations": "Server and firmware compatibility vary; never dispatch from discovery; verified WITHOUT Klipper: print start/cancel against a live Klipper host remains untested; machine provider must be 'none' in containers; remove .git from shallow clones run as non-root or the version reads '?'",
       "fallback": [
         "octoprint"
       ],
       "rank": 21,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "v0.9.3",
+          "environment": "Docker python:3.12-slim-trixie arm64 (engineer-anything-printers:debian13, benchmarks/Dockerfile.printers), localhost-only ports",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/printers/verify_printers.py enclosure-lid.gcode --min-layers 50",
+          "checks": [
+            "API-key auth (wrong key -> 401)",
+            "server/info status with klippy_state",
+            "multipart upload to gcodes root; Moonraker parses PrusaSlicer 2.9.2 metadata (layer height, object height, time)",
+            "printer_link refuses print start while Klipper is not ready"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://moonraker.readthedocs.io/",
       "package_managers": {}
     },
@@ -860,15 +886,28 @@
         "plugins"
       ],
       "probe": null,
-      "verification": "GET /api/version on authorized endpoint",
+      "verification": "benchmarks/printers/verify_printers.py (scripts/adapters/printer_link.py against OctoPrint + bundled Virtual Printer)",
       "dependencies": "Validate plugin/firmware support and authorization before machine activity",
-      "limitations": "Validate plugin/firmware support and authorization before machine activity",
+      "limitations": "Validate plugin/firmware support and authorization before machine activity; verified against the bundled Virtual Printer only (no real serial firmware, heaters or motion); 2.0 refuses to run as root and enforces CSRF on cookie sessions (use X-Api-Key)",
       "fallback": [
         "moonraker"
       ],
       "rank": 22,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "2.0.2",
+          "environment": "Docker python:3.12-slim-trixie arm64 (engineer-anything-printers:debian13, benchmarks/Dockerfile.printers), localhost-only ports",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/printers/verify_printers.py enclosure-lid.gcode --min-layers 50",
+          "checks": [
+            "API-key auth (per-user key minted via login + CSRF double-submit)",
+            "status/files read path; multipart upload with select+print",
+            "Virtual Printer reaches Printing on the uploaded PrusaSlicer 2.9.2 file; cancel returns to Operational",
+            "printer_link gates: no --authorize -> nothing sent; start refused while printing; key never in audit log"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "platform_notes": "LMW with supported Python and device",
       "download_url": "https://docs.octoprint.org/",
       "package_managers": {}
@@ -892,7 +931,7 @@
       "probe": null,
       "verification": "Read status with authorized model-specific API credentials",
       "dependencies": "API and features vary by printer; distinguish local and cloud",
-      "limitations": "API and features vary by printer; distinguish local and cloud",
+      "limitations": "API and features vary by printer; distinguish local and cloud; scripts/adapters/printer_link.py implements the documented v1 local API but its write path refuses unless --allow-unverified-host (no simulator available)",
       "fallback": [
         "octoprint"
       ],
@@ -1266,22 +1305,37 @@
         "macOS",
         "Windows"
       ],
-      "installation": "Use official binary/JAR and documented JDK",
+      "installation": "Official freerouting-2.5.0.jar + Java 25 runtime (class file 69); wrapper in benchmarks/Dockerfile.firmware",
       "interfaces": [
         "GUI",
         "CLI",
         "DSN/SES"
       ],
-      "probe": null,
-      "verification": "java -jar freerouting.jar --help then route disposable DSN and re-run native DRC",
+      "probe": [
+        "freerouting",
+        "--help"
+      ],
+      "verification": "route.py board.kicad_pcb then kicad-cli pcb drc --schematic-parity (DRC is the authority, never the router's own score)",
       "dependencies": "DSN/SES roundtrip may omit rules; manually review layout",
-      "limitations": "DSN/SES roundtrip may omit rules; manually review layout",
+      "limitations": "2.5.0 JAR needs Java 25; native arm64 CLI build hung after 'Job started' (use the JAR); under --network none pass docker --hostname localhost (log4j hostname lookup); headless flags --gui.enabled=false --profile.allow_telemetry=false --usage_and_diagnostic_data.disable_analytics=true; KiCad DSN export turns every rule area into a keepout (remove pour-only areas first); footprint keepouts that hug pads block pad escape (use locked escape stubs); necks tracks below the board minimum at some pads (widen + re-DRC); result depends on DSN item order but is deterministic per DSN with one thread",
       "fallback": [
         "kicad"
       ],
       "rank": 34,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "2.5.0 (JAR, OpenJDK 25 headless)",
+          "environment": "Docker debian:13-slim arm64 (engineer-anything-firmware:debian13, benchmarks/Dockerfile.firmware), --network none",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/run.py --bench mcu-env-node",
+          "checks": [
+            "2-layer 50x32 mm STM32F411 board fully routed (72 nets) in ~10-20 s",
+            "kicad-cli DRC after SES import: 0 violations / 0 unconnected / 0 parity",
+            "two clean rebuilds give byte-identical .kicad_pcb (canonicalized)"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "platform_notes": "LMW with matching bundled JVM or Java",
       "download_url": "https://github.com/freerouting/freerouting",
       "package_managers": {}
@@ -1312,13 +1366,25 @@
       ],
       "verification": "pio run and pio test -e native in an isolated example",
       "dependencies": "Pin platforms and libraries; upload is an authorized separate action",
-      "limitations": "Pin platforms and libraries; upload is an authorized separate action",
+      "limitations": "Pin platforms and libraries; upload is an authorized separate action; toolchain-gccarmnoneeabi version ranges without a linux_aarch64 build fail on arm64: pin 1.120301.0; tool-unity is not a registry package (host unit tests use plain gcc)",
       "fallback": [
         "zephyr"
       ],
       "rank": 35,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "PlatformIO Core 6.2.0, ststm32@20.0.0, toolchain-gccarmnoneeabi 1.120301.0 (GCC 12.3.1)",
+          "environment": "Docker debian:13-slim arm64 (engineer-anything-firmware:debian13, benchmarks/Dockerfile.firmware), --network none",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/run.py --bench mcu-env-node",
+          "checks": [
+            "pio run (cmsis, blackpill_f411ce) with -Werror -Wconversion: 3716 B flash",
+            "offline build from pre-fetched packages",
+            "firmware .bin sha256 identical across clean rebuilds"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://platformio.org/install/cli",
       "package_managers": {
         "uv": "uv tool install platformio"
@@ -1456,13 +1522,25 @@
       ],
       "verification": "renode-test tests.robot on supported machine model",
       "dependencies": "Platform models do not cover all peripheral behavior",
-      "limitations": "Platform models do not cover all peripheral behavior",
+      "limitations": "Platform models do not cover all peripheral behavior; stm32f4.repl fetches its SVD from the network (warm ~/.config/renode/cached_binaries in the image for offline runs); built-in I2C.SHT45 returns byte 0 on every byte-wise Read and breaks STM32F1/F4 (I2C v1) drivers -> benchmarks/mcu_node/firmware/sim/EA_SHT4x.cs; I2C v1 model cannot NACK a registered device; RCC lacks IWDGRSTF; map flash at 0x0 (BOOT0 alias) or watchdog resets hang",
       "fallback": [
         "wokwi"
       ],
       "rank": 39,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "1.17.0",
+          "environment": "Docker debian:13-slim arm64 (engineer-anything-firmware:debian13, benchmarks/Dockerfile.firmware), --network none",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/run.py --bench mcu-env-node",
+          "checks": [
+            "stm32f4.repl + custom I2C sensor model (C# loaded at runtime)",
+            "renode-test Robot suite: 5/5 (telemetry, hysteresis, fault latch, CRC rejection, IWDG reset)",
+            "hysteresis mutation in firmware is caught by the suite"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://github.com/renode/renode/releases",
       "package_managers": {
         "brew": "brew install --cask renode"

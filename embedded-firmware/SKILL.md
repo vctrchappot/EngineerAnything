@@ -18,7 +18,7 @@ Produce reproducible, pinned firmware builds with clear hardware-interface contr
 4. **Verify digitally before hardware.**
    - Run a clean release build in a fresh build directory and record exact compiler flags, flash/RAM usage, and output binary SHA-256 hashes (`.elf`, `.bin`, `.hex`, `.uf2`).
    - Execute host unit tests covering nominal operation, fault injection, sensor timeouts, watchdog recovery, and safe-state transitions.
-   - Where supported, run peripheral/system simulation in `Renode` or `Wokwi` and record simulator coverage limitations explicitly (simulators do not replace bench timing or analog verification).
+   - Where supported, run peripheral/system simulation in `Renode` or `Wokwi` and record simulator coverage limitations explicitly (simulators do not replace bench timing or analog verification). Reference: `engineer-anything/benchmarks/mcu_node/firmware/` (PlatformIO + host tests + Renode Robot suite with a custom fault-injecting I2C sensor model).
 5. **Define bring-up, flashing, and recovery procedures.**
    - Specify debugger/programmer interface (SWD/JTAG/USB DFU/UART bootloader), exact flash command, power-supply current limit, and rollback/factory-recovery method.
    - Define bench tests verifying boot banner/telemetry, peripheral bus ACKs, actuator safe states on reset/fault, watchdog reset, and brown-out behavior.

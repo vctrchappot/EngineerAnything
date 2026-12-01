@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 jobs:
   test:
+    name: Skills, CLI and pure-Python checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,3 +29,43 @@ jobs:
 
       - name: Run environment diagnostics smoke check
         run: python3 engineer-anything/scripts/engineer.py doctor
+
+  cad:
+    name: CAD environment (build123d/OCCT) + no-Docker benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engineer-anything/requirements-cad.txt
+
+      - name: Install OpenCASCADE runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Install pinned CAD stack
+        run: python3 -m pip install -r engineer-anything/requirements-cad.txt
+
+      - name: Record toolchain versions
+        run: |
+          python3 -c "import importlib.metadata as m; print({k: m.version(k) for k in ('build123d','trimesh','ezdxf','scipy')})"
+          node --version; clang --version | head -n 1; cargo --version; gcc --version | head -n 1
+
+      - name: Drawing/DXF/EDA tests + 10 end-to-end benchmarks (no Docker)
+        env:
+          EA_BENCH_OUTPUT: ${{ runner.temp }}/ea-benchmarks
+        run: python3 -m unittest discover -s engineer-anything/tests -v
+
+      - name: Upload benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks-no-docker
+          path: ${{ runner.temp }}/ea-benchmarks
+          retention-days: 14
+          if-no-files-found: ignore

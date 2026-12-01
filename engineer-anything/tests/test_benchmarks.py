@@ -1,5 +1,6 @@
-"""End-to-end integration test executing all 14 EngineerAnything benchmarks."""
+"""End-to-end integration test executing all 15 EngineerAnything benchmarks (as far as local images allow)."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -34,11 +35,19 @@ def _docker_mode():
     return "none"
 
 
+def _has_firmware_image():
+    docker = shutil.which("docker")
+    return bool(docker) and subprocess.run(
+        [docker, "image", "inspect", "engineer-anything-firmware:debian13"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
 class BenchmarkIntegrationTests(unittest.TestCase):
     @unittest.skipUnless(_has_cad_env(), "CAD/CGI Python environment not present")
     def test_end_to_end_benchmarks(self):
         with tempfile.TemporaryDirectory(prefix="ea-bench-test-") as tmp:
-            out_dir = Path(tmp) / "out"
+            # EA_BENCH_OUTPUT keeps the evidence (CI uploads it as an artifact)
+            out_dir = Path(os.environ.get("EA_BENCH_OUTPUT") or Path(tmp) / "out")
             mode = _docker_mode()
             cmd = [sys.executable, str(RUN_BENCH), "--output", str(out_dir), "--skip-repro"]
             if mode == "none":
@@ -66,6 +75,10 @@ class BenchmarkIntegrationTests(unittest.TestCase):
                     "fea-3d-bracket", "studio-spice-blender",
                     "carbon-drone-chassis", "rust-safety-actuator",
                 ]
+                if _has_firmware_image():
+                    expected.append("mcu-env-node")
+                for b in expected:
+                    cmd.extend(["--bench", b])
 
             proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             self.assertEqual(proc.returncode, 0, f"Benchmark runner failed:\n{proc.stderr}\n{proc.stdout}")

@@ -2,6 +2,70 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [3.4.0] — 2026-12-01 (Phase 4D: Gated printer-host integration)
+
+### Added
+- **`scripts/adapters/printer_link.py`:** stdlib client for OctoPrint, Moonraker (Klipper) and PrusaLink.
+  - Read-only actions: `status`, `files`, `preflight`. Preflight is gcode-audit plus a bed-envelope check and rejects relative XYZ moves.
+  - Write actions (`upload [--start]`, `cancel`) send nothing unless all gates pass: `--authorize`, a passing preflight, a ready printer for starts, and a verified host write path.
+  - Every write is appended to a JSONL audit log with the file sha256 and the authorization text. API keys come only from environment variables and are never logged.
+- **`benchmarks/Dockerfile.printers` + `benchmarks/printers/`:** real OctoPrint 2.0.2 with its bundled Virtual Printer, and real Moonraker v0.9.3 without Klipper. Both run as a non-root user, with throwaway state and localhost-only ports.
+- **`benchmarks/printers/verify_printers.py`:** 12 end-to-end checks against those services:
+  - OctoPrint: authorized upload + start reaches Printing; start is refused while busy; cancel works.
+  - Moonraker: a wrong key gets 401; Moonraker parses PrusaSlicer metadata; start is refused while Klipper is not ready.
+  - The audit log never contains a key.
+  - It runs in `containers.yml` on the #15 enclosure G-code.
+- **`tests/test_phase4d_printers.py`** (8 tests, local fake host): no request is sent when a gate refuses; multipart wire format; key header; the Klipper interlock; bed/relative-move preflight.
+
+### Changed
+- `tools.json`: `octoprint` and `moonraker` are now **verified**, with explicit limits: Virtual Printer only, and no live Klipper. `prusa-link` stays untested. Runtime-verified tools: **18 / 77**.
+- `additive-manufacturing` skill: authorized jobs are dispatched only through `printer_link.py`.
+- Test suite: **58 / 58**.
+
+---
+
+## [3.3.0] — 2026-12-01 (Phase 4C: CI with CAD environment and container benchmarks)
+
+### Added
+- **`engineer-anything/requirements-cad.txt`:** pinned CAD/CGI Python stack (build123d 0.13.0 / OCCT, trimesh, matplotlib, pygltflib, ezdxf, NumPy, SciPy). Verified to install and run the suite on `linux/amd64` Python 3.12.
+- **`ci.yml` job `cad`:** installs the pinned stack plus the OCCT runtime libraries. It then runs the full unittest suite, so the drawing/DXF tests no longer skip in CI and the 10 no-Docker benchmarks run end to end (Node.js, clang and cargo come from the runner). Benchmark evidence is uploaded as an artifact.
+- **`containers.yml`:** builds the Studio and Firmware/EDA images on x86_64 and runs all 15 benchmarks with clean-rebuild reproducibility checks. It runs on manual dispatch, weekly, and on changes to the Dockerfiles, `scripts/eda` or `benchmarks/mcu_node`. Fab/hardware/enclosure evidence is uploaded.
+- `tests/test_benchmarks.py` honours `EA_BENCH_OUTPUT` so CI can keep the generated evidence.
+
+### Changed
+- PR CI now triggers for any base branch, so stacked phase PRs are tested.
+
+---
+
+## [3.2.0] — 2026-12-01 (Phase 4B: MCU Hybrid Device, Schematic-to-Fab Pipeline, Firmware HIL)
+
+### Added
+- **Generated-board pipeline (`engineer-anything/scripts/eda/`):**
+  - `sch_gen.py`: JSON design → editable KiCad 9 schematic, with power symbols, PWR_FLAGs and explicit no-connects.
+  - `pcb_gen.py`: netlist + layout JSON → board. Covers outline/slots, keepout bands, netclasses, KIID-linked footprints, pin/pad and edge-connector checks, and locked pad-escape stubs.
+  - `route.py`: Freerouting DSN/SES round trip in separate pcbnew processes. Neck-down tracks are widened, GND is poured (SMD solid, THT thermal) and DRC-reported debris is removed. Each attempt is scored by KiCad DRC.
+  - `pcb_text.py`: text-level edits plus `canonicalize()` and `permute_dsn()`, which make the board deterministic.
+  - Guide: `references/pcb-pipeline.md`.
+- **`benchmarks/Dockerfile.firmware`:** KiCad 9.0.2, Freerouting 2.5.0 JAR on OpenJDK 25, PlatformIO 6.2 (ststm32@20.0.0, pinned GCC 12.3.1), Renode 1.17.0 with a warmed SVD cache. All offline.
+- **Benchmark `#15 mcu-env-node` (EA-ENV-01).** An STM32F411CEU6 + SHT45 environmental monitor with USB-C 5 V in, a PTC fuse, a SMAJ5.0A TVS and an AP2112K LDO:
+  - Board: 32 parts on 50×32 mm, with the sensor on a slot-isolated tongue. ERC 0; DRC 0 violations / 0 unconnected / 0 schematic parity.
+  - Fab package: Gerbers, drill, CPL, BOM and STEP.
+  - Firmware: bare-metal (3716 B flash). Host tests run plain and under ASan/UBSan. A Renode Robot suite passes 5/5, using a byte-accurate, fault-injecting SHT4x model (`EA_SHT4x.cs`).
+  - Enclosure: PETG, generated from the routed board's `interface.json` (`enclosure.py`). It has a clamp-screw stack, a baffled vented sensor chamber and a flexure key. 0 mm³ collisions, sliced.
+  - Reproducibility: a clean rebuild must reproduce the `.kicad_pcb` and the firmware `.bin` byte for byte.
+- **`tests/test_phase4b_eda.py`** (10 tests): canonicalization, DSN permutation, track width/uuid edits, the s-expression round trip, design/layout contracts, and the firmware host suite.
+
+### Changed
+- `tools.json`: `freerouting`, `platformio` and `renode` are now **verified**, each with recorded limitations. `kicad` has a second validated environment. Runtime-verified tools: **16 / 77**.
+- `benchmarks/run.py`: `docker_run(..., hostname=)` (Java/log4j under `--network none`). The end-to-end test includes #15 when the firmware image exists.
+- Test suite: **50 / 50**. Benchmarks: **15 / 15** passing.
+
+### Honesty notes
+- #15 procurement carries real MPNs from the KiCad BOM and **no prices**. The `cost`/`availability` gates, REQ-006 (landed cost) and REQ-007 (±0.5 °C bench accuracy) stay **pending** until a live quote and a physical test exist.
+- Enclosure clearances are checked against **assumed** component height envelopes (`layout.json`), because the image has no KiCad 3D models.
+
+---
+
 ## [3.1.0] — 2026-12-01 (Phase 4A: Manufacturing Drawings & DXF DFM Audit)
 
 ### Added

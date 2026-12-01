@@ -17,6 +17,7 @@ PROFILES_DIR = BENCH_DIR / "profiles"
 FIXTURES_DIR = BENCH_DIR / "fixtures"
 DEFAULT_IMAGE = "engineer-anything-studio:debian13"
 FALLBACK_IMAGE = "hardware-engineering-bench:debian13"
+FIRMWARE_IMAGE = "engineer-anything-firmware:debian13"  # benchmarks/Dockerfile.firmware
 
 ALL_BENCHMARKS = (
     "fdm-bracket",
@@ -33,6 +34,7 @@ ALL_BENCHMARKS = (
     "studio-spice-blender",
     "carbon-drone-chassis",
     "rust-safety-actuator",
+    "mcu-env-node",
 )
 NO_DOCKER_BENCHMARKS = (
     "fdm-bracket",
@@ -142,10 +144,17 @@ def check_docker_image(image):
     }
 
 
-def docker_run(image, mounts, shell_cmd):
-    cmd = ["docker", "run", "--rm", "--network", "none"]
+def docker_run(image, mounts, shell_cmd, hostname=None):
+    # --hostname: Java tools (Freerouting/log4j) resolve the local hostname, which fails offline
+    cmd = ["docker", "run", "--rm", "--network", "none", *(["--hostname", hostname] if hostname else [])]
     for host_path, container_path, mode in mounts:
         cmd.extend(["-v", f"{Path(host_path).resolve()}:{container_path}:{mode}"])
+    # Containers run as root; on Linux hosts their files in rw bind mounts would stay root-owned and
+    # undeletable by the caller (Docker Desktop hides this). Hand ownership back, keep the exit code.
+    rw = [c for _, c, mode in mounts if mode == "rw"]
+    if rw and hasattr(os, "getuid") and os.getuid() != 0:
+        owner = f"{os.getuid()}:{os.getgid()}"
+        shell_cmd = (f"rc=0; ( {shell_cmd} ) || rc=$?; chown -R {owner} {' '.join(rw)} 2>/dev/null || true; exit $rc")
     cmd.extend([image, "sh", "-ec", shell_cmd])
     return run_cmd(cmd)
 
@@ -1571,6 +1580,227 @@ def bench_rust_safety_actuator(out_root, skip_repro):
     }
 
 
+def file_sha256(path):
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def bench_mcu_env_node(out_root, cad_py, cad_versions, docker_image, docker_versions, skip_repro):
+    """#15 EA-ENV-01: STM32F411 + SHT45 environmental monitor, schematic -> routed PCB -> fab package,
+    bare-metal firmware with host + Renode HIL tests, and a printed enclosure derived from the board."""
+    if not docker_image:
+        raise RuntimeError("mcu-env-node needs engineer-anything-studio:debian13 (PrusaSlicer) for slicing")
+    if subprocess.run(["docker", "image", "inspect", FIRMWARE_IMAGE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        raise RuntimeError(f"mcu-env-node needs {FIRMWARE_IMAGE}; build benchmarks/Dockerfile.firmware")
+    node = BENCH_DIR / "mcu_node"
+    proj = out_root / "mcu-env-node"
+    run_engineer("init", proj, "--disciplines", "pcb-electronics,embedded-firmware,mechanical-cad,additive-manufacturing")
+    (proj / "reports").mkdir()
+    shutil.copytree(node, proj / "src", ignore=shutil.ignore_patterns(".pio", "__pycache__"))
+
+    def build_hw(target):
+        target = Path(target)
+        target.mkdir(parents=True, exist_ok=True)
+        docker_run(FIRMWARE_IMAGE, [(SKILL_DIR, "/ea", "ro"), (target, "/out", "rw")],
+                   "python3 /ea/benchmarks/mcu_node/build_board.py /out", hostname="localhost")
+        return json.loads((target / "build-summary.json").read_text(encoding="utf-8"))
+
+    def build_fw(target):
+        target = Path(target)
+        target.mkdir(parents=True, exist_ok=True)
+        docker_run(FIRMWARE_IMAGE, [(node / "firmware", "/fw", "ro"), (node, "/node", "ro"), (target, "/out", "rw")],
+                   "python3 /node/firmware_check.py /fw /out")
+        return json.loads((target / "firmware-report.json").read_text(encoding="utf-8"))
+
+    def build_mech(hw_dir, target):
+        res = json.loads(run_cmd([cad_py, str(node / "enclosure.py"), str(Path(hw_dir) / "interface.json"),
+                                  str(Path(hw_dir) / "fab" / "mcu-node-board.step"), str(target)]).stdout)
+        return res
+
+    exports = proj / "exports"
+    hw = build_hw(exports)
+    fw = build_fw(exports / "firmware")
+    mech = build_mech(exports, exports / "enclosure")
+
+    board = exports / "hardware" / "mcu-node.kicad_pcb"
+    kicad_res = run_checks("kicad-audit", "--erc", exports / "hardware" / "erc.json", "--drc", exports / "hardware" / "drc.json",
+                           "--netlist", exports / "hardware" / "mcu-node.xml")
+    write_json(proj / "reports" / "kicad-audit.json", kicad_res)
+    if not kicad_res["pass"]:
+        raise RuntimeError(f"kicad-audit failed: {kicad_res}")
+    dfm = run_cmd([sys.executable, str(SCRIPTS_DIR / "pcb_review.py"), str(board)], check=False)
+    dfm_res = json.loads(dfm.stdout)
+    write_json(proj / "reports" / "pcb-dfm.json", dfm_res)
+    if not dfm_res["pass"]:
+        raise RuntimeError(f"pcb_review blocking findings: {dfm_res['findings']}")
+    gerbers = hw["fab_files"]
+    if sum(f.endswith((".gtl", ".gbl", ".gts", ".gbs", ".gto", ".gbo", ".gtp", ".gbp", ".gm1")) for f in gerbers) < 9 or \
+            sum(f.endswith(".drl") for f in gerbers) < 2:
+        raise RuntimeError(f"incomplete fab package: {gerbers}")
+    write_json(proj / "reports" / "fab-exports.json", {"gerbers_and_drill": gerbers, "cpl": "fab/mcu-node-cpl.csv",
+                                                       "bom": "fab/mcu-node-bom.csv", "step": "fab/mcu-node-board.step"})
+    write_json(proj / "reports" / "firmware.json", fw)
+
+    shutil.copy2(PROFILES_DIR / "fdm_petg_04mm.ini", proj / "src" / "fdm_petg_04mm.ini")
+    docker_run(docker_image, [(proj / "src", "/profiles", "ro"), (exports / "enclosure", "/out", "rw")],
+               "prusa-slicer --load /profiles/fdm_petg_04mm.ini --export-gcode -o /out/enclosure-base.gcode /out/enclosure-base.stl && "
+               "prusa-slicer --load /profiles/fdm_petg_04mm.ini --export-gcode -o /out/enclosure-lid.gcode /out/enclosure-lid.stl")
+    slices = {p: run_checks("gcode-audit", exports / "enclosure" / f"enclosure-{p}.gcode", "--min-layers", str(n))
+              for p, n in (("base", 80), ("lid", 50))}
+    critiques = {}
+    for p in ("base", "lid"):
+        crit = run_cmd([cad_py, str(SCRIPTS_DIR / "critique.py"), "mesh", str(exports / "enclosure" / f"enclosure-{p}.stl"), "--process", "fdm"], check=False)
+        critiques[p] = json.loads(crit.stdout)
+        if critiques[p]["verdict"] != "pass":
+            raise RuntimeError(f"mesh critique {p}: {critiques[p]['findings']}")
+    write_json(proj / "reports" / "fdm-slices.json", slices)
+    write_json(proj / "reports" / "mesh-critique.json", critiques)
+
+    # Procurement: real MPNs from the KiCad BOM, NO invented prices. Price tiers stay empty until a live,
+    # dated distributor snapshot is run through adapters/quote_parts.py; engineer.py cost then reports
+    # landed_total = null (unknown), which keeps the cost/availability gates honestly pending.
+    import csv
+    bom_rows = list(csv.DictReader((exports / "fab" / "mcu-node-bom.csv").open(encoding="utf-8")))
+    quote_request = {"currency": "USD", "units": 1, "parts": [
+        {"mpn": r["MPN"], "manufacturer": r["Manufacturer"], "refs": r["Refs"], "qty_per_unit": int(r["Qty"]),
+         "description": f"{r['Value']} ({r['Footprint'].split(':')[-1]})"} for r in bom_rows]}
+    write_json(proj / "reports" / "quote-request.json", quote_request)
+    cost_data = {"currency": "USD", "requested_units": 1, "budget": 40.0, "lines": [
+        {"item": f"{p['mpn']} x{p['qty_per_unit']} ({p['refs']})", "needed": p["qty_per_unit"], "minimum": 1, "pack": 1,
+         "tiers": [], "source": "", "as_of": ""} for p in quote_request["parts"]] + [
+        {"item": "2L FR-4 PCB 50x32 mm, 1.6 mm, HASL/ENIG (fab MOQ applies)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [], "source": "", "as_of": ""},
+        {"item": "PETG enclosure (9.15 + lid cm3 filament, from slicer)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [], "source": "", "as_of": ""},
+        {"item": "M2x16 thread-forming pan-head screws", "needed": 4, "minimum": 1, "pack": 1, "tiers": [], "source": "", "as_of": ""},
+    ]}
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-mcu-") as tmp:
+            hw2 = build_hw(Path(tmp) / "hw")
+            fw2 = build_fw(Path(tmp) / "fw")
+            mech2 = build_mech(Path(tmp) / "hw", Path(tmp) / "mech")
+            board2 = Path(tmp) / "hw" / "hardware" / board.name
+            board_check = json.loads(docker_run(
+                FIRMWARE_IMAGE, [(SKILL_DIR, "/ea", "ro"), (board.parent, "/first", "ro"),
+                                 (board2.parent, "/second", "ro")],
+                f"python3 /ea/benchmarks/mcu_node/compare_board.py /first/{board.name} /second/{board.name}",
+            ).stdout)
+            diffs = {
+                "firmware_bin_sha256": (fw["build"]["bin_sha256"], fw2["build"]["bin_sha256"]),
+                "enclosure_collisions": (mech["collisions_mm3"], mech2["collisions_mm3"]),
+                "enclosure_base": (mech["base"], mech2["base"]),
+            }
+            diffs = {k: v for k, v in diffs.items() if v[0] != v[1]}
+            match = board_check["equivalent"] and not diffs
+            repro_report = {"clean_rebuild_match": match,
+                            "kicad_pcb_sha256": [file_sha256(board), file_sha256(board2)],
+                            "kicad_pcb_equivalence": board_check, "other_differences": diffs,
+                            "route_attempts": [hw["route"]["attempts"], hw2["route"]["attempts"]]}
+            if not match:
+                write_json(proj / "reports" / "reproducibility.json", repro_report)
+                shutil.copy2(board2, proj / "reports" / "mcu-node-rebuilt.kicad_pcb")
+                raise RuntimeError(f"mcu-env-node reproducibility mismatch: {proj / 'reports' / 'reproducibility.json'}")
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    write_json(proj / "interfaces.json", {
+        "units": "mm",
+        "frame": {"origin": "KiCad board top-left", "axes": "CAD X=+KiCad X, CAD Y=-KiCad Y, Z up; board bottom at Z=7.0", "handedness": "right"},
+        "mechanical": {
+            "mounting": [{"id": f"H{i}", "x_mm": m["x"], "y_mm": m["y"], "fastener": "M2x16 thread-forming, clamps PCB between base standoff and lid post"}
+                         for i, m in enumerate(json.loads((exports / "interface.json").read_text())["mounts"], 1)],
+            "keepouts": [{"name": "sensor-thermal-island (no pour, baffled chamber)", "rect_kicad_mm": [42.6, 8.0, 50.0, 24.0]}],
+            "transforms": [{"from": "kicad_pcb", "to": "enclosure_cad", "formula": "(x, -y, z + 7.0)"}],
+        },
+        "electrical": {"rails": ["VBUS 5 V USB-C sink (5.1k CC pull-downs)", "+5V after PTC + SMAJ5.0A", "+3V3 AP2112K LDO", "GND"],
+                       "connectors": [{"id": "J1", "type": "USB-C power"}, {"id": "J2", "type": "SWD 1x05 2.54 mm"}, {"id": "J3", "type": "UART 1x03 2.54 mm"}],
+                       "buses": [{"name": "I2C1", "speed_hz": 100000, "devices": ["SHT45 @ 0x44"], "pullups": "4.7k"}]},
+        "software": {"protocols": [{"name": "UART2 telemetry", "format": "JSON lines, 115200 8N1, 1 Hz",
+                                    "example": '{"seq":12,"t_c":24.87,"rh":41.03,"state":"OK","faults":0}'}],
+                     "endpoints": [{"command": "WDTTEST", "effect": "stops watchdog refresh -> reset within ~2 s (field self-test)"}],
+                     "schemas": []},
+        "cgi_pipeline": {"target_host": None, "unit_scale": None, "up_axis": None, "color_space": None},
+    })
+
+    product = {
+        "revision": "1.0.0", "domain": "hybrid",
+        "disciplines": ["pcb-electronics", "embedded-firmware", "mechanical-cad", "additive-manufacturing"],
+        "physical_deliverable": True, "processes": ["pcb", "fdm"], "firmware": True,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Board is fully routed and rule-clean against its own schematic.", "criterion": "kicad-cli ERC 0, DRC 0 violations, 0 unconnected, 0 schematic-parity", "source": "Electrical spec", "method": "kicad-cli erc/drc --schematic-parity + checks.py kicad-audit", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Complete fabrication + assembly package within standard 2-layer fab limits.", "criterion": "9 Gerber layers + PTH/NPTH drill + CPL + BOM + STEP; pcb_review pass", "source": "Fab readiness", "method": "kicad-cli export + pcb_review.py", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Firmware builds warning-free and its portable logic passes unit tests under sanitizers.", "criterion": "pio run -Werror; host tests 0 failures plain and ASan/UBSan", "source": "Firmware spec", "method": "PlatformIO + gcc", "critical": True, "stage": "digital"},
+            {"id": "REQ-004", "statement": "Alarm 30.00 C / clear 29.00 C hysteresis, sensor-loss latch until ACK, CRC rejection and watchdog reset behave as specified on the MCU model.", "criterion": "Renode 1.17 suite 5/5 PASS with the built ELF", "source": "Firmware spec", "method": "renode-test (Robot Framework)", "critical": True, "stage": "digital"},
+            {"id": "REQ-005", "statement": "Enclosure fits the board and prints support-free in PETG.", "criterion": "0 mm3 collisions, envelope-to-lid >= 1.0 mm, slicer + mesh critique pass", "source": "Mechanical spec", "method": "enclosure.py + PrusaSlicer + critique.py", "critical": True, "stage": "digital"},
+            {"id": "REQ-006", "statement": "Landed cost for 1 unit from a dated live distributor quote is <= USD 40.", "criterion": "quote_parts.py 0 blocking risks and engineer.py cost budget_met == true", "source": "Procurement", "method": "adapters/quote_parts.py + engineer.py cost", "critical": True, "stage": "prototype"},
+            {"id": "REQ-007", "statement": "Assembled unit reads within +/-0.5 C of a reference thermometer after 30 min powered in the closed enclosure.", "criterion": "|T_unit - T_ref| <= 0.5 C at 22-28 C ambient", "source": "Accuracy spec (sensor chamber isolation)", "method": "Bench test with calibrated reference", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": [
+            "Component heights are assumed envelopes (layout.json), not datasheet-verified 3D models.",
+            "Renode models the MCU and a byte-accurate SHT4x; analog behaviour, I2C NACK and real timing margins are not simulated.",
+        ],
+        "unknowns": ["Self-heating of the SHT45 tongue in the closed enclosure (REQ-007) until measured.",
+                     "Live prices, stock and lifecycle of every MPN (REQ-006)."],
+        "preferences": ["No flashing or ordering without explicit user authorization."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional product, not a CGI asset", "resin": "FDM only", "subtractive": "No machined parts",
+        "software": "UART telemetry is part of the firmware gate; no host software deliverable",
+    })
+    gates["requirements"] = pass_entry("Spec review", "7 requirements (5 digital, 1 prototype, 1 physical)", ["requirements/product.json", "interfaces.json"])
+    gates["architecture"] = pass_entry("Design + layout contracts", "USB-C 5 V -> PTC/TVS -> LDO; STM32F411 + SHT45 on slot-isolated tongue", ["src/design.json", "src/layout.json", "interfaces.json"])
+    gates["electrical"] = pass_entry("kicad-cli 9 + kicad-audit", "ERC 0; DRC 0 / unconnected 0 / parity 0", ["exports/hardware/erc.json", "exports/hardware/drc.json", "reports/kicad-audit.json"])
+    gates["integrity"] = pass_entry("pcb_review.py DFM", f"min track {dfm_res['min_track_width_mm']} mm, min via {dfm_res['min_via_diameter_mm']}/{dfm_res['min_via_drill_mm']} mm", ["reports/pcb-dfm.json"])
+    gates["firmware"] = pass_entry(fw["build"]["toolchain"], f"{fw['build']['flash_bytes']} B flash ({fw['build']['flash_pct']} %), host {fw['host_tests']['asan_ubsan']['checks']} checks 0 failures under ASan/UBSan", ["reports/firmware.json", "exports/firmware/ea-env-01.elf"])
+    gates["simulation"] = pass_entry(f"Renode {fw['renode']['version']}", f"{fw['renode']['passed']}/{fw['renode']['total']} HIL scenarios pass", ["exports/firmware/renode/robot_output.xml", "reports/firmware.json"])
+    gates["geometry"] = pass_entry("build123d + trimesh", "Base and lid single watertight solids, STEP round trip", ["exports/enclosure/enclosure-base.step", "exports/enclosure/enclosure-lid.step", "exports/enclosure/enclosure.png"])
+    gates["dimensions"] = pass_entry("enclosure.py", f"outer {mech['outer_mm']} mm, envelope-to-lid {mech['min_envelope_to_lid_mm']} mm", ["exports/enclosure/enclosure-report.json"])
+    gates["assembly"] = pass_entry("B-rep collision suite", f"0 mm3 over {len(mech['collisions_mm3'])} pairs; {mech['screws']['spec']}", ["exports/enclosure/enclosure-report.json"])
+    gates["material"] = pass_entry("PETG profile", "PETG (Tg ~80 C) for a <1 W USB-powered device", ["src/fdm_petg_04mm.ini"])
+    gates["fdm"] = pass_entry("PrusaSlicer + gcode-audit + critique", f"base {slices['base']['layer_count']} L, lid {slices['lid']['layer_count']} L, overhang {critiques['base']['metrics']['overhang_gt45_pct']}/{critiques['lid']['metrics']['overhang_gt45_pct']} %", ["reports/fdm-slices.json", "reports/mesh-critique.json"])
+    gates["manufacturing"] = pass_entry("kicad-cli fab export", f"{len(gerbers)} Gerber/drill/job files + CPL + BOM + STEP", ["reports/fab-exports.json", "exports/fab/mcu-node-bom.csv", "exports/fab/mcu-node-cpl.csv"])
+    gates["safety"] = pass_entry("Design review", "USB 5 V only; 1.5 A PTC + SMAJ5.0A TVS on input; no mains; flashing/ordering need explicit authorization", ["src/design.json", "test-plan.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical editable PCB layout, equivalent copper fills, identical firmware binary and enclosure metrics" if not skip_repro else "skipped", ["reports/reproducibility.json"])
+    gates["availability"] = {"status": "pending", "notes": "Needs a dated live distributor snapshot (reports/quote-request.json -> quote_parts.py)"}
+    gates["cost"] = {"status": "pending", "notes": "Prices unknown by design: no invented numbers; landed_total null until a live quote"}
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("kicad-cli + kicad-audit", "0/0/0/0", ["reports/kicad-audit.json"]),
+            "REQ-002": pass_entry("kicad-cli export + pcb_review", f"{len(gerbers)} files, DFM pass", ["reports/fab-exports.json", "reports/pcb-dfm.json"]),
+            "REQ-003": pass_entry("pio run + gcc ASan/UBSan", f"{fw['host_tests']['plain']['checks']} checks, 0 failures", ["reports/firmware.json"]),
+            "REQ-004": pass_entry("renode-test", f"{fw['renode']['passed']}/{fw['renode']['total']} PASS", ["exports/firmware/renode/robot_output.xml"]),
+            "REQ-005": pass_entry("enclosure.py + slicer + critique", "0 mm3 collisions, slices pass", ["exports/enclosure/enclosure-report.json", "reports/fdm-slices.json"]),
+            "REQ-006": {"status": "pending"},
+            "REQ-007": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    bom = ["Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes"]
+    for i, r in enumerate(bom_rows, 1):
+        bom.append(f"{i},\"{r['Refs']}\",\"{r['Value']}\",\"{r['Manufacturer']}\",\"{r['MPN']}\",\"{r['Footprint'].split(':')[-1]}\",{r['Qty']},TBD,TBD,UNKNOWN,TBD,TBD,USD,TBD,TBD,,Price/stock not yet quoted")
+    assembly = """# Assembly — EA-ENV-01
+1. Order the PCB from exports/fab (Gerbers + drill), SMT assembly from mcu-node-bom.csv + mcu-node-cpl.csv. **Requires explicit user authorization; nothing is ordered by the agent.**
+2. Inspect: no solder bridges on U1 (QFN-48) and U3 (DFN-4); verify VBUS-GND > 1 kOhm unpowered.
+3. Print enclosure-base.stl (floor down) and enclosure-lid.stl (as exported, top face down) in PETG, 0.2 mm layers.
+4. Seat the PCB on the 4 base standoffs, close the lid, fasten 4x M2x16 thread-forming screws (hand tight).
+5. Flash exports/firmware/ea-env-01.bin over SWD (J2) **only after explicit user authorization**.
+"""
+    test_plan = """# Test Plan — EA-ENV-01
+- Power from a current-limited 5 V USB source (limit 200 mA); expect < 30 mA idle.
+- UART J3 @ 115200 8N1: JSON telemetry 1 Hz; `WDTTEST` must reboot within ~2 s (boot line reports the reset reason).
+- REQ-007: 30 min powered in the closed enclosure next to a calibrated reference thermometer; |dT| <= 0.5 C.
+- Alarm: warm the sensor chamber above 30.00 C -> red LED, cool below 29.00 C -> clears.
+- Sensor loss: disconnecting U3 is not possible in the field; use the Renode suite as evidence and inspect FAULT latch on any I2C error.
+"""
+    return {
+        "project": str(proj), "hardware": hw, "firmware": fw["build"], "renode": fw["renode"]["passed"],
+        "enclosure": {k: mech[k] for k in ("outer_mm", "min_envelope_to_lid_mm", "screws")},
+        **finalize_project(proj, product, validation, cost_data, bom, assembly, test_plan),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Output directory (defaults to fresh temp dir)")
@@ -1585,8 +1815,8 @@ def main():
     if "hybrid-enclosure" in selected and "pcb-divider" not in selected:
         selected = ("pcb-divider", *selected)
 
-    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "rugged-lora-enclosure", "aerodynamic-fan-duct", "fea-3d-bracket", "studio-spice-blender", "carbon-drone-chassis") for b in selected)
-    need_docker = not args.no_docker and any(b in ("fdm-bracket", "sla-relief", "pcb-divider", "hybrid-enclosure", "fea-3d-bracket", "studio-spice-blender") for b in selected)
+    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "rugged-lora-enclosure", "aerodynamic-fan-duct", "fea-3d-bracket", "studio-spice-blender", "carbon-drone-chassis", "mcu-env-node") for b in selected)
+    need_docker = not args.no_docker and any(b in ("fdm-bracket", "sla-relief", "pcb-divider", "hybrid-enclosure", "fea-3d-bracket", "studio-spice-blender", "mcu-env-node") for b in selected)
 
     cad_py, cad_versions = resolve_cad_python(args.cad_python) if need_cad else (None, {})
     docker_ok, docker_versions = check_docker_image(args.docker_image) if need_docker else (False, {})
@@ -1632,6 +1862,8 @@ def main():
             results[name] = bench_carbon_drone_chassis(out_root, cad_py, cad_versions, args.skip_repro)
         elif name == "rust-safety-actuator":
             results[name] = bench_rust_safety_actuator(out_root, args.skip_repro)
+        elif name == "mcu-env-node":
+            results[name] = bench_mcu_env_node(out_root, cad_py, cad_versions, active_docker, docker_versions, args.skip_repro)
 
     summary = {
         "date": today_iso(),

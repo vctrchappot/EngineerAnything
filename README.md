@@ -2,7 +2,7 @@
 
 # EngineerAnything — Universal Modular Engineering Master Skill
 
-A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, active engineering system that equips AI coding agents with **structured workflows, reusable parametric & drawing modules, machine-queryable tool/library/producer catalogs, download links, APIs, MCP templates, and deterministic verification pipelines** — enabling autonomous execution of technical, digital, and physical projects from initial brief to manufacturing or pipeline release.
+A provider-independent, [Agent Skills](https://agentskills.io/)-compliant engineering system that equips AI coding agents with **structured workflows, reusable parametric and drawing modules, machine-queryable catalogs, MCP templates, and deterministic verification pipelines**. The current roadmap covers editable engineering sources, digital verification, manufacturing packages, and instructions for assembly and testing. Physical verification is deferred.
 
 ## Documentation
 
@@ -54,7 +54,7 @@ A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, activ
 - **`drawing.py`** — True OCCT Hidden-Line-Removal (`HLR`) **ISO 2D multi-view technical SVG drawing generator** (ISO 5455 scales, first/third-angle, hatched sections, centerlines, hole callouts)
 - **`dxf_audit.py`** — CNC/laser/waterjet DXF DFM auditor (closed contours, nesting, internal corners vs. cutter radius, hole limits, duplicates, units)
 - **`blender_studio.py`** — Headless Blender 4.3 `bpy` Cycles 3-point studio render (`pbr` / `clay` / `clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
-- **`adapters/`** — 3 strictly read-only ecosystem adapters: `fetch_pbr.py` (Poly Haven CC0 API + SHA-256), `fetch_eda_part.py` (`easyeda2kicad` + `.kicad_mod` audit), `quote_parts.py` (BOM lifecycle/stock risk normalizer → `engineer.py cost`)
+- **`adapters/`** — 3 strictly read-only ecosystem adapters: `fetch_pbr.py` (Poly Haven CC0 API + SHA-256), `fetch_eda_part.py` (`easyeda2kicad` + `.kicad_mod` audit), `quote_parts.py` (BOM lifecycle/stock risk normalizer → `engineer.py cost`). Also `printer_link.py`, a gated OctoPrint / Moonraker / PrusaLink client: read-only by default; writes need `--authorize`, a G-code preflight, a ready printer and an audit log. Verified against real OctoPrint 2.0.2 (Virtual Printer) and Moonraker v0.9.3.
 
 ## Quickstart
 
@@ -76,17 +76,17 @@ python3 engineer-anything/scripts/engineer.py producers --process pcb --region E
 # Audit a CNC/laser DXF before upload (exit 2 = blocking defect)
 /tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/dxf_audit.py part.dxf --process cnc --thickness 6 --min-tool-radius 3
 
-# Run all 14 end-to-end benchmarks, the 40-test suite, and skill routing evals
+# Run all 15 end-to-end benchmarks, the 58-test suite, and skill routing evals
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 python3 -m unittest discover -s engineer-anything/tests -v
 python3 engineer-anything/scripts/eval_skills.py
 ```
 
-## Verified end-to-end benchmarks (14 / 14 passing · 40 / 40 tests OK)
+## Verified end-to-end benchmarks (15 / 15 passing · 58 / 58 tests OK)
 
 See [`engineer-anything/benchmarks/README.md`](engineer-anything/benchmarks/README.md):
 
-1. `fdm-bracket` · 2. `sla-relief` · 3. `image-plate` · 4. `pcb-divider` · 5. `hybrid-enclosure` · 6. `cgi-fighter-jet` (After Effects `.glb`/`.obj`) · 7. `cnc-mounting-plate` (`DXF` + `STEP` + structural SF) · 8. `embedded-control-system` (C11 `clang` + Node.js ICD + thermal/PID sim) · 9. `rugged-lora-enclosure` (heat-set inserts, Parker O-ring groove, swelled LiPo keepout, SMA/USB-C + ISO 2D SVG drawing) · 10. `aerodynamic-fan-duct` (120 mm Noctua flange → offset 70 mm S-curve lofted duct + ISO 2D SVG drawing) · 11. **`fea-3d-bracket`** (real 3D `Gmsh 4.13` + `SciPy` FEM with 2× mesh convergence + ISO drawing + Maker-Checker approval) · 12. **`studio-spice-blender`** (real `ngspice 44.2` DC/AC/transient filter verification + real headless `Blender 4.3.2` Cycles PBR studio render & topology audit) · 13. **`carbon-drone-chassis`** (135 mm 3K carbon multi-plate FPV quadcopter frame + TPU camera canopy + COTS prop/motor/FC keepouts + DXF + ISO SVG + FDM critique) · 14. **`rust-safety-actuator`** (zero-dependency Rust actuator safety supervisor via `cargo test --offline` + `quote_parts.py` BOM lifecycle/landed-cost audit)
+1. `fdm-bracket` · 2. `sla-relief` · 3. `image-plate` · 4. `pcb-divider` · 5. `hybrid-enclosure` · 6. `cgi-fighter-jet` (After Effects `.glb`/`.obj`) · 7. `cnc-mounting-plate` (`DXF` + `STEP` + structural SF) · 8. `embedded-control-system` (C11 `clang` + Node.js ICD + thermal/PID sim) · 9. `rugged-lora-enclosure` (heat-set inserts, Parker O-ring groove, swelled LiPo keepout, SMA/USB-C + ISO 2D SVG drawing) · 10. `aerodynamic-fan-duct` (120 mm Noctua flange → offset 70 mm S-curve lofted duct + ISO 2D SVG drawing) · 11. **`fea-3d-bracket`** (real 3D `Gmsh 4.13` + `SciPy` FEM with 2× mesh convergence + ISO drawing + Maker-Checker approval) · 12. **`studio-spice-blender`** (real `ngspice 44.2` DC/AC/transient filter verification + real headless `Blender 4.3.2` Cycles PBR studio render & topology audit) · 13. **`carbon-drone-chassis`** (135 mm 3K carbon multi-plate FPV quadcopter frame + TPU camera canopy + COTS prop/motor/FC keepouts + DXF + ISO SVG + FDM critique) · 14. **`rust-safety-actuator`** (zero-dependency Rust actuator safety supervisor via `cargo test --offline` + `quote_parts.py` BOM lifecycle/landed-cost audit) · 15. **`mcu-env-node`** (STM32F411 + SHT45 monitor: JSON design → KiCad schematic → Freerouting-routed board with DRC 0/0/0 parity → Gerber/drill/CPL/BOM/STEP; bare-metal firmware with sanitizer host tests + 5/5 Renode HIL scenarios; slot-isolated PETG enclosure from the board; identical editable layout and firmware binary across clean rebuilds, with copper-fill equivalence checked geometrically)
 
 ## Safety & authorization boundaries
 

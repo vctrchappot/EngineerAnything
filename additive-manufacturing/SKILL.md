@@ -36,4 +36,4 @@ Translate verified 3D meshes into reproducible, machine-compatible slicer output
 
 ## Safety boundary
 
-Slicing and auditing files are offline digital actions. **Never connect to, heat, home, or dispatch a job to a physical printer without explicit user authorization**, and never disable thermal or motion safety interlocks.
+Slicing and auditing files are offline digital actions. **Never connect to, heat, home, or dispatch a job to a physical printer without explicit user authorization**, and never disable thermal or motion safety interlocks. When a job is authorized, dispatch it only through `engineer-anything/scripts/adapters/printer_link.py`, which enforces `--authorize`, the G-code preflight, the ready-state check and the audit log (see `engineer-anything/references/additive.md`).

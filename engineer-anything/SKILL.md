@@ -20,7 +20,7 @@ Act as a universal, interdisciplinary engineering system that closes the gap bet
   - 3D Assets, VFX & Viz: `cgi-3d-assets` · [cgi-3d](references/cgi-3d.md)
   - Additive (FDM/SLA): `additive-manufacturing` · [additive](references/additive.md)
   - Subtractive (CNC/Laser/Sheet): `subtractive-manufacturing` · [subtractive-cnc](references/subtractive-cnc.md)
-  - Electronics & PCB: `pcb-electronics` · [electronics](references/electronics.md)
+  - Electronics & PCB: `pcb-electronics` · [electronics](references/electronics.md) · [generated-board pipeline](references/pcb-pipeline.md)
   - Firmware & Embedded: `embedded-firmware` · [electronics](references/electronics.md)
   - Control Software & Web UI: `software-interfaces` · [software-systems](references/software-systems.md)
   - Simulation (FEA/CFD/Thermal/SPICE/Control): `engineering-simulation` · [simulation](references/simulation.md)
