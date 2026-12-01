@@ -10,7 +10,8 @@ Welcome to the documentation for **EngineerAnything** (`engineer-anything` and i
 | [System Architecture](architecture.md) | 1 master + 10 domain skills topology, multi-discipline decomposition, ICDs (`interfaces.json`), 22 quality gates, release states, and safety boundaries |
 | [Engineering Workflows](workflows.md) | Step-by-step playbooks across CGI/3D (After Effects), Mechanical CAD, FDM/SLA, CNC/Laser, PCBs, Firmware, Control Software, Simulation, Robotics, and Hybrid Products |
 | [CLI & Utilities Reference](cli-reference.md) | Full reference for `engineer.py`, `checks.py` (9 auditors), and `benchmarks/run.py` |
-| [Toolchain & Registry Guide](toolchain-guide.md) | 74-tool capability registry (`tools.json`), verified vs. documented baseline, and promoting new integrations |
+| [Toolchain & Registry Guide](toolchain-guide.md) | 77-tool capability registry (`tools.json`), 22 libraries (`resources.json`), 15 producers (`producers.json`), and promoting integrations |
+| [Phase 3 Optimization Roadmap](roadmap-phase3.md) | Next optimization phase (3A–3E): Studio Container (Blender/CalculiX/ngspice/KiCad 3D), automated visual/DFM critique harness, active adapters, and Maker-Checker review |
 
 ## Package references
 
