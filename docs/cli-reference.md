@@ -114,7 +114,8 @@ python3 engineer-anything/benchmarks/run.py --bench rust-safety-actuator --outpu
 - **`scripts/pcb_review.py`** — Pure-stdlib `.kicad_pcb` manufacturing DFM auditor (minimum trace width, via/THT drill & annular ring, board-edge copper clearance, silkscreen-over-pad)
 - **`scripts/eval_skills.py`** — Cross-client Agent-Skills frontmatter token-budget audit (~903 discovery tokens across 11 skills), progressive-disclosure body line limits, and bilingual EN/DE prompt-routing evaluator
 - **`scripts/cad_features.py`** — Reusable parametric `build123d` feature & COTS keepout primitives
-- **`scripts/drawing.py`** — Deterministic OCCT HLR ISO 2D multi-view SVG technical drawing generator
+- **`scripts/drawing.py`** — Deterministic OCCT HLR ISO 2D multi-view SVG technical drawing generator (v2: true bbox-centred orthographic views, ISO 5455 scale on A3, first/third-angle layouts, hatched `--section AXIS=POS`, centerlines, hole callouts that exclude bosses, `--date`/`SOURCE_DATE_EPOCH` for byte-identical rebuilds)
+- **`scripts/dxf_audit.py`** — CNC/laser/waterjet DXF DFM auditor (`--process`, `--thickness`, `--min-tool-radius`, `--min-drill`, `--min-hole-ratio`): units, closed LINE/ARC/polyline contours, duplicates, nesting, internal corners, cutter-radius arcs, hole limits. Exit `0` pass/warn, `2` block, `1` unreadable
 - **`scripts/blender_studio.py`** — Headless Blender `bpy` Cycles 3-point studio render (`pbr`/`clay`/`clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
 - **`scripts/adapters/fetch_pbr.py`** — Read-only Poly Haven CC0 API search & SHA-256 verified downloader
 - **`scripts/adapters/fetch_eda_part.py`** — Read-only `easyeda2kicad` wrapper & `.kicad_mod` footprint geometry/courtyard/silkscreen sanity auditor
