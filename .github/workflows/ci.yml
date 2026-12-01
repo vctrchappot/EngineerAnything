@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run automated skill, CLI, and deterministic check tests
-        run: python3 -m unittest discover -s hardware-engineering/tests -v
+        run: python3 -m unittest discover -s engineer-anything/tests -v
 
       - name: Run environment diagnostics smoke check
-        run: python3 hardware-engineering/scripts/engineering.py doctor
+        run: python3 engineer-anything/scripts/engineer.py doctor

@@ -1,0 +1,78 @@
+{
+  "revision": "0.1.0",
+  "state": "draft",
+  "requirements": {
+    "REQ-001": {
+      "status": "pending"
+    }
+  },
+  "gates": {
+    "requirements": {
+      "status": "pending"
+    },
+    "architecture": {
+      "status": "pending"
+    },
+    "geometry": {
+      "status": "pending"
+    },
+    "dimensions": {
+      "status": "pending"
+    },
+    "assembly": {
+      "status": "pending"
+    },
+    "material": {
+      "status": "pending"
+    },
+    "asset": {
+      "status": "pending"
+    },
+    "fdm": {
+      "status": "pending"
+    },
+    "resin": {
+      "status": "pending"
+    },
+    "subtractive": {
+      "status": "pending"
+    },
+    "electrical": {
+      "status": "pending"
+    },
+    "integrity": {
+      "status": "pending"
+    },
+    "firmware": {
+      "status": "pending"
+    },
+    "software": {
+      "status": "pending"
+    },
+    "simulation": {
+      "status": "pending"
+    },
+    "safety": {
+      "status": "pending"
+    },
+    "manufacturing": {
+      "status": "pending"
+    },
+    "availability": {
+      "status": "pending"
+    },
+    "cost": {
+      "status": "pending"
+    },
+    "reproducibility": {
+      "status": "pending"
+    },
+    "physical": {
+      "status": "pending"
+    },
+    "production": {
+      "status": "pending"
+    }
+  },
+  "physical_test_plan": "test-plan.md"
+}
