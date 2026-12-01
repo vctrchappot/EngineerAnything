@@ -51,7 +51,8 @@ A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, activ
 - **`pcb_review.py`** — Pure-stdlib `.kicad_pcb` DFM auditor (trace width, drill/annular ring, copper-to-edge clearance, silkscreen-over-pad)
 - **`eval_skills.py`** — Cross-client token-budget (~903 discovery tokens across 11 skills) & bilingual EN/DE prompt-routing evaluator
 - **`cad_features.py`** — Reusable `build123d` feature primitives (Ruthex M2–M5 heat-set bosses, Parker ORD-5700 O-ring glands, swelled LiPo keepouts, USB-C/SMA cutouts, Noctua flanges, S-curve lofted ducts)
-- **`drawing.py`** — True OCCT Hidden-Line-Removal (`HLR`) **ISO 2D multi-view technical SVG drawing generator**
+- **`drawing.py`** — True OCCT Hidden-Line-Removal (`HLR`) **ISO 2D multi-view technical SVG drawing generator** (ISO 5455 scales, first/third-angle, hatched sections, centerlines, hole callouts)
+- **`dxf_audit.py`** — CNC/laser/waterjet DXF DFM auditor (closed contours, nesting, internal corners vs. cutter radius, hole limits, duplicates, units)
 - **`blender_studio.py`** — Headless Blender 4.3 `bpy` Cycles 3-point studio render (`pbr` / `clay` / `clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
 - **`adapters/`** — 3 strictly read-only ecosystem adapters: `fetch_pbr.py` (Poly Haven CC0 API + SHA-256), `fetch_eda_part.py` (`easyeda2kicad` + `.kicad_mod` audit), `quote_parts.py` (BOM lifecycle/stock risk normalizer → `engineer.py cost`)
 
@@ -70,15 +71,18 @@ python3 engineer-anything/scripts/engineer.py resources --category cots-cad
 python3 engineer-anything/scripts/engineer.py producers --process pcb --region EU
 
 # Generate an ISO 2D multi-view vector SVG drawing from any STEP model
-/tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/drawing.py part.step drawing.svg --title "Bracket"
+/tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/drawing.py part.step drawing.svg --title "Bracket" --section Y=0
 
-# Run all 14 end-to-end benchmarks, the 25-test suite, and skill routing evals
+# Audit a CNC/laser DXF before upload (exit 2 = blocking defect)
+/tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/dxf_audit.py part.dxf --process cnc --thickness 6 --min-tool-radius 3
+
+# Run all 14 end-to-end benchmarks, the 40-test suite, and skill routing evals
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 python3 -m unittest discover -s engineer-anything/tests -v
 python3 engineer-anything/scripts/eval_skills.py
 ```
 
-## Verified end-to-end benchmarks (14 / 14 passing · 25 / 25 tests OK)
+## Verified end-to-end benchmarks (14 / 14 passing · 40 / 40 tests OK)
 
 See [`engineer-anything/benchmarks/README.md`](engineer-anything/benchmarks/README.md):
 

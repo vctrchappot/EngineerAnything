@@ -23,7 +23,9 @@ Deliver machinable or cut-ready geometry with realistic tool access, corner radi
    - Document critical tolerances, datums, threads, surface finish (`Ra`), and deburring/anodizing specs in a companion spec or GD&T drawing.
 4. **Verify deterministically.**
    - Run structural stress/deflection checks (`scripts/checks.py structural`) and tolerance stack-ups (`scripts/checks.py tolerance`).
-   - Audit exported `DXF` files for closed contours, zero duplicate entities, expected outer bounds, hole diameters, and minimum internal radii.
+   - Audit every exported `DXF` with `python engineer-anything/scripts/dxf_audit.py part.dxf --process cnc|laser|waterjet --thickness T --min-tool-radius R` (units, closed contours, duplicates, profile/pocket nesting, unfilleted internal corners, arcs under cutter radius, hole limits). Exit `2` blocks release; fix `warn` findings or record why they are acceptable.
+   - Derive the DXF from the B-rep (e.g. build123d `ExportDXF` of the cut face), not from a hand-maintained hole list, so it cannot drift from the STEP.
+   - Generate the drawing with `scripts/drawing.py part.step out.svg --section Y=<pos> --projection first|third` and confirm its hole callouts match the DXF hole count.
    - Inspect simulated CAM toolpaths for rapid collisions, fixture clearance, and realistic chip loads before releasing G-code.
 
 ## Safety & authorization boundary

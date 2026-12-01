@@ -2,6 +2,26 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [3.1.0] — 2026-12-01 (Phase 4A: Manufacturing Drawings & DXF DFM Audit)
+
+### Added
+- **`engineer-anything/scripts/dxf_audit.py`:** CNC / laser / waterjet DXF auditor (`ezdxf`). Checks units, closed contours (LWPOLYLINE and chained LINE/ARC/open polylines via endpoint graph), duplicate stacked contours, profile/pocket nesting, unfilleted internal corners (orientation-independent), arcs under the cutter radius, process-specific hole limits (CNC drill vs. laser 1.0× / waterjet 1.5× thickness), and unaudited entities (SPLINE/ELLIPSE). Exit codes: `0` pass/warn, `2` block, `1` unreadable.
+- **`drawing.py` v2:** hatched `--section AXIS=POS` view with cutting-plane line, ISO centerlines, grouped hole callouts with arrowed leaders, ISO 5455 scale snapping on A3, ISO zone border, true first-angle layout, `--date` / `SOURCE_DATE_EPOCH` for byte-identical rebuilds.
+- **`tests/test_phase4_modules.py`:** 15 tests on fixtures with known ground truth (corner counts per winding, chained contours, open/unitless/duplicate files, laser vs. CNC rules, boss-vs-hole detection, section views, projection layouts, reproducibility). CI now installs `ezdxf` so the DXF tests actually run.
+
+### Fixed
+- **Oblique "orthographic" views:** build123d `project_to_viewport` aims at the centre of mass by default, which tilted every view of an asymmetric part and drew spurious side-wall edges (mounting plate: 101 → 66 visible edges). Views now aim at the bbox centre.
+- **Missing hole callouts and centerlines:** OCCT HLR returns projected circles as split ELLIPSE fragments, so the v2 detector found none. Fragments are now circle-fitted and clustered, and convex pads/bosses are excluded by probing the solid.
+- **Non-standard scales:** labels such as "1:1.24", computed with a 72 dpi constant instead of the real sheet ratio, are replaced by ISO 5455 scales, and orthographic views are drawn true to that scale.
+- **Cutting-plane position:** the A-A line was drawn in model coordinates on a camera-centred view (Y=30 landed on the plate edge).
+- **`carbon-drone-chassis` DXF:** it held only the 28 drill circles (no outer profile, so it could not be cut). It is now exported from the B-rep top face, and arm/body/motor-pad junctions have R1.5 fillets (≥ the R1.0 router bit).
+
+### Changed
+- Benchmarks `#7 cnc-mounting-plate`, `#11 fea-3d-bracket`, and `#13 carbon-drone-chassis` run `dxf_audit.py` and fail on any non-`pass` verdict. #11 adds a Section A-A drawing; #13 cross-checks the DXF hole count against the drawing hole count.
+- Test suite: **40 / 40** (was 25). Benchmarks: **14 / 14** passing.
+
+---
+
 ## [3.0.0] — 2026-12-01 (Phase 3 Complete: Studio Physics, Closed-Loop Critique, Read-Only Adapters & Evals)
 
 ### Added
