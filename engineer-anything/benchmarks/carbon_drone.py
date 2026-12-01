@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import trimesh
-from build123d import Align, Box, Cylinder, Pos, Rot, export_step, export_stl, import_step
+from build123d import Align, Axis, Box, Cylinder, ExportDXF, Pos, Rot, Unit, export_step, export_stl, fillet, import_step
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -46,6 +46,9 @@ def build_carbon_drone(output_dir):
         bottom += Pos(0, 0, 0) * Rot(0, 0, angle) * Box(arm_len, arm_w, plate_t, align=BASE)
     for mx, my in motor_pts:
         bottom += Pos(mx, my, 0) * Cylinder(9.5, plate_t, align=BASE)
+    # Arm/body and arm/motor-pad junctions are internal corners: fillet them (R1.5 >= 1.0 mm cutter radius)
+    junction_r = 1.5
+    bottom = fillet(bottom.edges().filter_by(Axis.Z), radius=junction_r)
 
     # Cutouts in bottom carbon plate: motor shaft bore (Ø5 mm) + 4x M2 motor mount (Ø2.2 @ R=4.5 mm)
     for mx, my in motor_pts:
@@ -134,25 +137,13 @@ def build_carbon_drone(output_dir):
             "watertight": True,
         }
 
-    # 6. Export CNC R2010 mm DXF for bottom carbon frame (ready for CNCmadness / SendCutSend)
-    doc = ezdxf.new("R2010")
-    doc.header["$INSUNITS"] = 4
-    msp = doc.modelspace()
-    doc.layers.add("CUT_HOLES", color=1)
-    doc.layers.add("ETCH_INFO", color=3)
-    for mx, my in motor_pts:
-        msp.add_circle((mx, my), radius=2.5, dxfattribs={"layer": "CUT_HOLES"})
-        for k in range(4):
-            ang = math.radians(45 + 90 * k)
-            msp.add_circle((mx + 4.5 * math.cos(ang), my + 4.5 * math.sin(ang)), radius=1.1, dxfattribs={"layer": "CUT_HOLES"})
-    for sx in (-fc_pitch / 2, fc_pitch / 2):
-        for sy in (-fc_pitch / 2, fc_pitch / 2):
-            msp.add_circle((sx, sy), radius=1.1, dxfattribs={"layer": "CUT_HOLES"})
-    for sx, sy in standoff_pts:
-        msp.add_circle((sx, sy), radius=1.1, dxfattribs={"layer": "CUT_HOLES"})
-    msp.add_text("3K TWILL CARBON 3.0MM | 135MM WHEELBASE | MM", height=2.5, dxfattribs={"layer": "ETCH_INFO", "insert": (-30, -35)})
-    dxf_path = out / "bottom-frame-holes.dxf"
-    doc.saveas(dxf_path)
+    # 6. Export the CNC cut profile straight from the B-rep (outer profile + every bore), so the DXF
+    #    cannot drift from the STEP. The top face is moved to Z=0 for a planar 2D export.
+    cut_face = Pos(0, 0, -plate_t) * bottom.faces().sort_by(Axis.Z)[-1]
+    dxf_path = out / "bottom-frame-3mm-cf.dxf"
+    exporter = ExportDXF(unit=Unit.MM)
+    exporter.add_shape(cut_face)
+    exporter.write(dxf_path)
 
     # 7. ISO 2D HLR vector drawing of bottom carbon frame
     draw_res = generate_iso_drawing(
@@ -192,6 +183,7 @@ def build_carbon_drone(output_dir):
         "standoffs_mass_g": standoff_mass_g,
         "total_chassis_mass_g": total_frame_mass_g,
         "dxf_drill_holes": len(list(ezdxf.readfile(dxf_path).modelspace().query("CIRCLE"))),
+        "junction_fillet_radius_mm": junction_r,
         "collisions_mm3": collisions,
         "iso_drawing": draw_res,
     }
