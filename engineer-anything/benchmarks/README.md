@@ -1,6 +1,6 @@
 # End-to-end EngineerAnything benchmarks
 
-This suite executes **10 cross-disciplinary reference projects** from editable native sources through deterministic engineering verification, ISO 2D vector drawings, landed-cost accounting, clean-rebuild reproducibility checks, 22-gate release validation, and SHA-256 manifest verification.
+This suite executes **12 cross-disciplinary reference projects** from editable native sources through deterministic engineering verification, real 3D FEA (`Gmsh` + `SciPy`), real SPICE (`ngspice`), real headless `Blender` Cycles rendering, ISO 2D vector drawings, landed-cost accounting, clean-rebuild reproducibility checks, 22-gate release validation, and SHA-256 manifest verification.
 
 ## Benchmark projects
 
@@ -16,11 +16,16 @@ This suite executes **10 cross-disciplinary reference projects** from editable n
 | 8 | `embedded-control-system` | Firmware, Software Interfaces, Simulation | `clang`, `Node.js`, `checks.py` | C11 PID thermal controller (`-Wall -Wextra -Werror`, 3/3 native host tests, latched over-temp/NaN fault cutoffs, SHA-256 binary hash) + Node.js JSON telemetry ICD contract tests + `checks.py control-sim` & `thermal` |
 | 9 | `rugged-lora-enclosure` | Mechanical, Additive, Systems Packaging | `cad_features.py`, `drawing.py`, `build123d`, `trimesh` | 68×118×24 mm rugged housing: 4× M2.5 heat-set bosses, Parker 1.5 mm O-ring groove, SMA bulkhead, USB-C boot cutout, swelled LiPo & PCB keepouts (`0.0 mm³` collisions), OCCT HLR ISO 2D multi-view SVG drawing, cost ($52.00) |
 | 10 | `aerodynamic-fan-duct` | Mechanical CAD, Simulation | `cad_features.py`, `drawing.py`, `build123d`, `trimesh` | 120 mm Noctua-standard square flange → 28 mm offset 70 mm circular S-curve lofted duct (`2.4 mm` wall, watertight STEP/STL, flow continuity check, OCCT HLR ISO 2D multi-view SVG drawing), cost ($25.50) |
+| 11 | `fea-3d-bracket` | Mechanical, Subtractive CNC, Simulation | `Gmsh 4.13.1`, `SciPy`, `ezdxf`, `drawing.py`, `critique.py` | Real 3D linear-elasticity FEM (6,319 tets, 2× mesh convergence, 0.0 reaction equilibrium error, tip deflection `0.687 mm` vs `0.645 mm` analytic, `SF_p99 = 7.51`) + ISO 2D SVG + Maker-Checker review contract |
+| 12 | `studio-spice-blender` | CGI/3D Assets, Electronics, Simulation | `Blender 4.3.2` Cycles, `ngspice 44.2`, `critique.py` | Real headless Blender Cycles 4-view PBR render + bmesh audit (0 non-manifold, 0 missing UVs) + normalized GLB + real `ngspice` 1 kHz RC filter DC/AC/transient verification (`f_3db = 1000.98 Hz`, 5/5 pass) |
 
 ## Running the suite
 
 ```bash
-# Run all 10 end-to-end benchmarks (with clean-rebuild reproducibility checks)
+# Build the unified Phase-3 Studio Container (KiCad, PrusaSlicer, Gmsh, ngspice, Blender, SciPy)
+docker build -t engineer-anything-studio:debian13 -f engineer-anything/benchmarks/Dockerfile.studio engineer-anything/benchmarks
+
+# Run all 12 end-to-end benchmarks (with clean-rebuild reproducibility checks)
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 
 # Run all non-Docker benchmarks (CAD, CGI, CNC, Embedded/Software)

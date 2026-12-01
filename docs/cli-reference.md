@@ -98,5 +98,18 @@ Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = e
 ```bash
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 python3 engineer-anything/benchmarks/run.py --no-docker --output /tmp/ea-local
-python3 engineer-anything/benchmarks/run.py --bench cgi-fighter-jet --output /tmp/ea-jet
+python3 engineer-anything/benchmarks/run.py --bench fea-3d-bracket --output /tmp/ea-fea
+python3 engineer-anything/benchmarks/run.py --bench studio-spice-blender --output /tmp/ea-studio
 ```
+
+---
+
+## Phase-3 Solvers, Critique & Read-Only Adapters
+
+- **`scripts/fea_check.py`** — Real 3D linear-elasticity FEM (`Gmsh` STEP meshing + `SciPy` sparse solve + reaction equilibrium + `--convergence` 2× mesh refinement)
+- **`scripts/spice_check.py`** — Real `ngspice` DC/AC/transient batch simulator & JSON assertion verifier
+- **`scripts/critique.py`** — Automated FDM/CGI mesh DFM critic (`critique.py mesh`) & adversarial Maker-Checker JSON review-contract validator (`critique.py review-contract`)
+- **`scripts/cad_features.py`** — Reusable parametric `build123d` feature & COTS keepout primitives
+- **`scripts/drawing.py`** — Deterministic OCCT HLR ISO 2D multi-view SVG technical drawing generator
+- **`scripts/blender_studio.py`** — Headless Blender `bpy` Cycles 3-point studio render (`pbr`/`clay`/`clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
+- **`scripts/adapters/fetch_pbr.py`** — Read-only Poly Haven CC0 API search & SHA-256 verified downloader

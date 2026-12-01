@@ -14,16 +14,20 @@ Query them on demand via `engineer.py discover`, `engineer.py resources`, and `e
 - A tool may only be marked `"source_status": "verified"` when its `validated[]` array contains at least one complete dated record (`version`, `environment`, `date`, `command`, `checks`).
 - Unverified tools remain `"documented; function untested"` (or `"unresolved identity"` for `hardware-kit`).
 
-## Current runtime-verified baseline (8 tools)
+## Current runtime-verified baseline (12 tools)
 
 | Tool | Verified version | Environment | Verified capabilities |
 | --- | --- | --- | --- |
-| `build123d` | `0.13.0` | macOS arm64 Python venv | B-rep solid modeling, STEP round-trip, STL export, boolean collision checks, image overlay |
-| `trimesh` | `5.2.2` | macOS arm64 Python venv | Watertightness, single-shell check, bounds, volume agreement, CGI mesh authoring |
+| `build123d` | `0.13.0` | macOS arm64 Python venv | B-rep solid modeling, STEP round-trip, STL export, boolean collision checks, OCCT HLR ISO drawings |
+| `trimesh` | `5.2.2` | macOS arm64 Python venv | Watertightness, single-shell check, bounds, volume agreement, CGI mesh authoring, FDM overhang critique |
 | `pygltflib` | `1.16.5` | macOS arm64 Python venv | Multi-node, multi-material glTF 2.0 binary (`.glb`) export with normals & UVs |
 | `ezdxf` | `1.4.5` | macOS arm64 Python venv | R2010 `mm` DXF contour/hole generation and closed-contour structural audit |
-| `kicad` | `9.0.2+dfsg-1` | Docker `debian:13-slim` | `pcbnew` authoring, `kicad-cli` ERC/DRC/XML netlist, Gerbers, drills, CPL, SVG, STEP |
-| `prusaslicer` | `2.9.2+dfsg-1` | Docker `debian:13-slim` | Pinned FDM `--export-gcode` + SLA `--export-sla` `.sl1` generation |
+| `kicad` | `9.0.2+dfsg-1` | Docker `engineer-anything-studio:debian13` | `pcbnew` authoring, `kicad-cli` ERC/DRC/XML netlist, Gerbers, drills, CPL, SVG, STEP |
+| `prusaslicer` | `2.9.2+dfsg-1` | Docker `engineer-anything-studio:debian13` | Pinned FDM `--export-gcode` + SLA `--export-sla` `.sl1` generation |
+| `gmsh` | `4.13.1+ds1-6` | Docker `engineer-anything-studio:debian13` | Real 3D STEP tetrahedral meshing (`msh2`) with multi-density refinement |
+| `scipy` | `Debian 13 python3-scipy` | Docker `engineer-anything-studio:debian13` | 3D C3D4 linear-elasticity FEM sparse solve, von-Mises stress & force equilibrium |
+| `ngspice` | `44.2+ds-1` | Docker `engineer-anything-studio:debian13` | Real DC operating point, AC -3 dB cutoff & transient SPICE batch simulation |
+| `blender` | `4.3.2+dfsg-2` | Docker `engineer-anything-studio:debian13` | Headless Cycles 3-point studio PBR/clay renders, bmesh topology/UV audit & GLB export |
 | `clang` | `Apple clang 17.0.0` | macOS arm64 host | C11 `-Wall -Wextra -Werror` embedded PID build + native host unit test execution |
 | `nodejs` | `v24.11.0` | macOS arm64 host | `node --test` JSON telemetry ICD, command clamping, E-stop & heartbeat timeout tests |
 
