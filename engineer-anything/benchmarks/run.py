@@ -168,6 +168,18 @@ def base_gates(default_na=None):
     return gates
 
 
+def run_dxf_audit(cad_py, dxf_path, report_path, *args):
+    """Run scripts/dxf_audit.py, persist its JSON report, and fail the benchmark on a blocking verdict."""
+    proc = run_cmd([cad_py, str(SCRIPTS_DIR / "dxf_audit.py"), str(dxf_path), *map(str, args)], check=False)
+    if proc.returncode not in (0, 2):
+        raise RuntimeError(f"dxf_audit.py crashed on {dxf_path}: {proc.stderr}")
+    report = json.loads(proc.stdout)
+    write_json(report_path, report)
+    if report["verdict"] != "pass":
+        raise RuntimeError(f"DXF audit {report['verdict']} for {dxf_path.name}: {report['findings']}")
+    return report
+
+
 def pass_entry(method, result, artifacts, date=None):
     return {
         "status": "pass",
@@ -827,6 +839,9 @@ def bench_cnc_mounting_plate(out_root, cad_py, cad_versions, skip_repro):
 
     cnc_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cnc_plate.py"), str(proj / "exports")]).stdout)
     write_json(proj / "reports" / "cnc-geometry.json", cnc_res)
+    # Independent DXF DFM audit: 6 mm endmill (R3.0) profile cutter, 6 mm 6061-T6 stock
+    dxf_rep = run_dxf_audit(cad_py, proj / "exports" / "mounting-plate.dxf", proj / "reports" / "dxf-audit.json",
+                            "--process", "cnc", "--thickness", "6.0", "--min-tool-radius", "3.0")
 
     # Structural cantilever load check: 6061-T6 (E=68.9 GPa, yield=276 MPa), 80 mm cantilevered overhang, effective cross-section width 32 mm (accounting for 28 mm central pocket), 6 mm thick, 150 N end load
     struct_spec = {
@@ -878,7 +893,7 @@ def bench_cnc_mounting_plate(out_root, cad_py, cad_versions, skip_repro):
     gates["dimensions"] = pass_entry("CAD + DXF bounds", f"120x60x6 mm, 6 holes, R_min={cnc_res['min_internal_corner_radius_mm']} mm", ["exports/mounting-plate.dxf", "reports/cnc-geometry.json"])
     gates["assembly"] = pass_entry("Fastener clearances", "4x 6.6 mm M6 and 2x 4.5 mm M4 clearance bores verified", ["exports/mounting-plate.png", "reports/cnc-geometry.json"])
     gates["material"] = pass_entry("6061-T6 specification", "E=68.9 GPa, yield=276 MPa, 6.0 mm plate stock", ["reports/structural-analysis.json"])
-    gates["subtractive"] = pass_entry("DXF + CNC DFM audit", f"R2010 mm DXF closed contours=2, R_min=4.0 mm fits <= {cnc_res['max_recommended_endmill_mm']} mm cutter", ["exports/mounting-plate.dxf", "reports/cnc-geometry.json"])
+    gates["subtractive"] = pass_entry("dxf_audit.py (CNC, R3.0 cutter)", f"verdict={dxf_rep['verdict']}: {dxf_rep['outer_profiles']} profile + {dxf_rep['pockets']} pocket, {dxf_rep['sharp_internal_corner_count']} sharp internal corners, {dxf_rep['drilled_hole_count']}/{dxf_rep['circle_count']} holes drilled, R_min=4.0 mm fits <= {cnc_res['max_recommended_endmill_mm']} mm cutter", ["exports/mounting-plate.dxf", "reports/dxf-audit.json", "reports/cnc-geometry.json"])
     gates["simulation"] = pass_entry("checks.py structural", f"Bending stress {struct_res['max_bending_stress_mpa']} MPa, SF={struct_res['safety_factor']} >= 2.0, deflection {struct_res['max_deflection_mm']} mm <= 1.0 mm", ["reports/structural-analysis.json"])
     gates["safety"] = pass_entry("Structural & machining safety", "SF >= 2.0 on net section, deburr sharp edges, vendor upload requires user authorization", ["test-plan.md"])
     gates["reproducibility"] = pass_entry("Clean rebuild", "Identical DXF, STEP, and structural metrics", ["reports/reproducibility.json"])
@@ -886,7 +901,7 @@ def bench_cnc_mounting_plate(out_root, cad_py, cad_versions, skip_repro):
     validation = {
         "revision": "1.0.0", "state": "digital",
         "requirements": {
-            "REQ-001": pass_entry("ezdxf + build123d", "DXF + STEP pass, R_min=4.0 mm", ["exports/mounting-plate.dxf", "exports/mounting-plate.step", "reports/cnc-geometry.json"]),
+            "REQ-001": pass_entry("dxf_audit.py + build123d", f"DXF audit {dxf_rep['verdict']} + STEP pass, R_min=4.0 mm", ["exports/mounting-plate.dxf", "exports/mounting-plate.step", "reports/dxf-audit.json", "reports/cnc-geometry.json"]),
             "REQ-002": pass_entry("checks.py structural", f"SF={struct_res['safety_factor']}, defl={struct_res['max_deflection_mm']} mm", ["reports/structural-analysis.json"]),
             "REQ-003": {"status": "pending"},
         },
@@ -1179,15 +1194,20 @@ def bench_fea_3d_bracket(out_root, cad_py, cad_versions, docker_image, docker_ve
 
     cnc_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cnc_plate.py"), str(proj / "exports")]).stdout)
     write_json(proj / "reports" / "cnc-geometry.json", cnc_res)
+    dxf_rep = run_dxf_audit(cad_py, proj / "exports" / "mounting-plate.dxf", proj / "reports" / "dxf-audit.json",
+                            "--process", "cnc", "--thickness", "6.0", "--min-tool-radius", "3.0")
 
-    # ISO 2D multi-view SVG drawing
+    # ISO 2D multi-view SVG drawing (hatched Section A-A through the relief pocket)
     draw_res = json.loads(run_cmd([
         cad_py, str(SCRIPTS_DIR / "drawing.py"),
         str(proj / "exports" / "mounting-plate.step"),
         str(proj / "exports" / "mounting-plate-drawing.svg"),
         "--title", "6061-T6 FEA CANTILEVER BRACKET",
         "--part-number", "EA-FEA-300", "--material", "6061-T6 Aluminum", "--density", "2.70",
+        "--section", "Y=30", "--date", today_iso(),
     ]).stdout)
+    if draw_res["hole_count"] != 6 or draw_res["section_face_count"] != 2:
+        raise RuntimeError(f"FEA bracket drawing mismatch: {draw_res['hole_callouts']}, {draw_res['section_face_count']} section faces")
     write_json(proj / "reports" / "iso-drawing.json", draw_res)
 
     # Real 3D Gmsh + SciPy FEM linear-elasticity with mesh convergence
@@ -1252,7 +1272,7 @@ def bench_fea_3d_bracket(out_root, cad_py, cad_versions, docker_image, docker_ve
     gates["dimensions"] = pass_entry("CAD + ISO drawing", f"{cnc_res['dimensions_mm']} mm, {cnc_res['estimated_mass_g']} g", ["exports/mounting-plate-drawing.svg", "reports/cnc-geometry.json"])
     gates["assembly"] = pass_entry("Fastener clearances", "4x M6 + 2x M4 clearance holes", ["reports/cnc-geometry.json"])
     gates["material"] = pass_entry("6061-T6 aluminum", "E=68.9 GPa, yield=276 MPa", ["reports/fea-3d.json"])
-    gates["subtractive"] = pass_entry("DXF + CNC DFM", "R2010 mm DXF closed contours=2, R_min=4.0 mm", ["exports/mounting-plate.dxf", "reports/cnc-geometry.json"])
+    gates["subtractive"] = pass_entry("dxf_audit.py (CNC, R3.0 cutter)", f"verdict={dxf_rep['verdict']}, {dxf_rep['sharp_internal_corner_count']} sharp internal corners, R_min=4.0 mm; drawing {', '.join(draw_res['hole_callouts'])} @ {draw_res['scale']}", ["exports/mounting-plate.dxf", "reports/dxf-audit.json", "reports/iso-drawing.json"])
     gates["simulation"] = pass_entry(f"Gmsh {fea_res['gmsh_version']} + SciPy 3D FEM", f"6319 tets, max disp {fea_res['result']['max_displacement_mm']} mm, SF_p99={fea_res['safety_factor_p99']}, eq err 0.0", ["reports/fea-3d.json"])
     gates["safety"] = pass_entry("Structural margin & review", f"SF_peak={fea_res['safety_factor_peak']} >= 2.0, deburr edges", ["reports/fea-3d.json", "test-plan.md"])
     gates["reproducibility"] = pass_entry("Clean FEA rerun", "Deterministic 3D FEA displacement & stress", ["reports/reproducibility.json"])
@@ -1392,6 +1412,12 @@ def bench_carbon_drone_chassis(out_root, cad_py, cad_versions, skip_repro):
     res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "carbon_drone.py"), str(proj / "exports")]).stdout)
     write_json(proj / "reports" / "drone-geometry.json", res)
 
+    # Carbon routing: Ø2.0 mm endmill (R1.0), 3.0 mm 3K plate; profile exported from the B-rep top face
+    dxf_rep = run_dxf_audit(cad_py, proj / "exports" / "bottom-frame-3mm-cf.dxf", proj / "reports" / "dxf-audit.json",
+                            "--process", "cnc", "--thickness", "3.0", "--min-tool-radius", "1.0")
+    if dxf_rep["circle_count"] != 28 or dxf_rep["outer_profiles"] != 1 or res["iso_drawing"]["hole_count"] != 28:
+        raise RuntimeError(f"Drone DXF/drawing hole mismatch: dxf={dxf_rep['circle_count']}, drawing={res['iso_drawing']['hole_count']}")
+
     crit = json.loads(run_cmd([cad_py, str(SCRIPTS_DIR / "critique.py"), "mesh", str(proj / "exports" / "tpu-camera-canopy.stl"), "--process", "fdm"]).stdout)
     write_json(proj / "reports" / "canopy-fdm-critique.json", crit)
 
@@ -1410,7 +1436,7 @@ def bench_carbon_drone_chassis(out_root, cad_py, cad_versions, skip_repro):
         "physical_deliverable": True, "processes": ["subtractive"], "firmware": False,
         "requirements": [
             {"id": "REQ-001", "statement": "135 mm 3K carbon multi-plate quadcopter frame + TPU canopy clears 3-inch props, 1404 motors & 20x20 mm FC stack.", "criterion": "0.0 mm3 collision across all 5 B-rep pairs, total chassis <= 35 g", "source": "FPV robotics spec", "method": "build123d 3D collision & mass audit", "critical": True, "stage": "digital"},
-            {"id": "REQ-002", "statement": "CNC carbon DXF (28 holes), ISO 2D HLR drawing, and FDM TPU canopy DFM critique pass.", "criterion": "DXF 28 holes, ISO SVG valid, critique.py verdict == pass", "source": "Manufacturing spec", "method": "ezdxf + drawing.py + critique.py", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "CNC carbon DXF (28 holes), ISO 2D HLR drawing, and FDM TPU canopy DFM critique pass.", "criterion": "B-rep-derived DXF: 1 closed profile + 28 holes, dxf_audit verdict == pass (R1.0 cutter), drawing hole count == 28, critique.py verdict == pass", "source": "Manufacturing spec", "method": "dxf_audit.py + drawing.py + critique.py", "critical": True, "stage": "digital"},
             {"id": "REQ-003", "statement": "Assembled frame passes bench motor spin test (props off first) and vibration check.", "criterion": "Zero structural buzz or prop interference", "source": "Test plan", "method": "Physical bench check", "critical": True, "stage": "physical"},
         ],
         "assumptions": ["3.0 mm + 1.5 mm 3K twill carbon fiber CNC cut, 95A TPU canopy, M2x20 aluminum standoffs."],
@@ -1426,10 +1452,10 @@ def bench_carbon_drone_chassis(out_root, cad_py, cad_versions, skip_repro):
     gates["requirements"] = pass_entry("Spec review", "3 robotics drone chassis requirements", ["requirements/product.json"])
     gates["architecture"] = pass_entry("Multi-material stack", f"135 mm wheelbase, {res['total_chassis_mass_g']} g total chassis mass", ["src/carbon_drone.py", "reports/drone-geometry.json"])
     gates["geometry"] = pass_entry("build123d + trimesh + drawing.py", "3 watertight solids + ISO HLR SVG + 3D assembly PNG", ["exports/bottom-frame-3mm-cf.step", "exports/top-plate-1p5mm-cf.step", "exports/tpu-camera-canopy.step", "exports/bottom-frame-drawing.svg", "exports/drone-assembly.png"])
-    gates["dimensions"] = pass_entry("Wheelbase & hole audit", "135 mm wheelbase, 20x20 mm FC pattern, 28 DXF holes", ["exports/bottom-frame-holes.dxf", "reports/drone-geometry.json"])
+    gates["dimensions"] = pass_entry("Wheelbase & hole audit", f"135 mm wheelbase, 20x20 mm FC pattern, 28 DXF holes == 28 drawing holes, bbox {dxf_rep['bounding_box_mm']} mm", ["exports/bottom-frame-3mm-cf.dxf", "reports/dxf-audit.json", "reports/drone-geometry.json"])
     gates["assembly"] = pass_entry("5-pair 3D B-rep collision check", "0.0 mm3 across props, motors, standoffs, top plate, canopy & FC", ["reports/drone-geometry.json"])
     gates["material"] = pass_entry("Carbon + TPU + Al", "3K CF (1.55 g/cm3) + 95A TPU (1.21) + Al standoffs (2.70)", ["reports/drone-geometry.json"])
-    gates["subtractive"] = pass_entry("CNC Carbon DXF + critique", f"R2010 mm DXF (28 holes) + canopy FDM critique ({crit['verdict']}, {crit['metrics']['overhang_gt45_pct']}% overhang)", ["exports/bottom-frame-holes.dxf", "reports/canopy-fdm-critique.json"])
+    gates["subtractive"] = pass_entry("CNC Carbon DXF + critique", f"dxf_audit {dxf_rep['verdict']}: 1 profile, 28 holes, R{res['junction_fillet_radius_mm']} arm fillets, {dxf_rep['sharp_internal_corner_count']} sharp corners + canopy FDM critique ({crit['verdict']}, {crit['metrics']['overhang_gt45_pct']}% overhang)", ["exports/bottom-frame-3mm-cf.dxf", "reports/dxf-audit.json", "reports/canopy-fdm-critique.json"])
     gates["simulation"] = pass_entry("Swept prop & kinematics clearance", "3-inch Ø76.2 mm swept prop discs clear top plate and canopy with 0.0 mm3 overlap", ["reports/drone-geometry.json"])
     gates["safety"] = pass_entry("Propeller & carbon dust safety", "Bench test props-off first; wet-sand/PPE for carbon fiber dust; E-stop disarm switch required", ["test-plan.md"])
     gates["reproducibility"] = pass_entry("Clean rebuild", "Identical mass & 5-pair collision metrics", ["reports/reproducibility.json"])
@@ -1438,7 +1464,7 @@ def bench_carbon_drone_chassis(out_root, cad_py, cad_versions, skip_repro):
         "revision": "1.0.0", "state": "digital",
         "requirements": {
             "REQ-001": pass_entry("5-pair collision + mass", f"{res['total_chassis_mass_g']} g <= 35 g, 0.0 mm3 collision", ["reports/drone-geometry.json"]),
-            "REQ-002": pass_entry("ezdxf + drawing + critique", "28 holes DXF, ISO SVG, canopy verdict=pass", ["exports/bottom-frame-holes.dxf", "exports/bottom-frame-drawing.svg", "reports/canopy-fdm-critique.json"]),
+            "REQ-002": pass_entry("dxf_audit + drawing + critique", f"DXF audit {dxf_rep['verdict']} (1 profile, 28 holes), drawing 28 holes, canopy verdict={crit['verdict']}", ["exports/bottom-frame-3mm-cf.dxf", "reports/dxf-audit.json", "exports/bottom-frame-drawing.svg", "reports/canopy-fdm-critique.json"]),
             "REQ-003": {"status": "pending"},
         },
         "gates": gates, "physical_test_plan": "test-plan.md",
