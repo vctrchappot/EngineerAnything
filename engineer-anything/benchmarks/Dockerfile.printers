@@ -1,0 +1,26 @@
+# Phase-4D printer-host simulation container: real OctoPrint (with its bundled Virtual Printer
+# serial simulator) and real Moonraker (file manager / metadata API; no Klipper MCU attached).
+# Used only to verify adapters/printer_link.py end to end without any physical machine.
+# Build: docker build -f Dockerfile.printers -t engineer-anything-printers:debian13 .
+FROM python:3.12-slim-trixie
+
+ARG OCTOPRINT_VERSION=2.0.2
+ARG MOONRAKER_REF=v0.9.3
+
+RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates gcc libc6-dev \
+      libsodium23 liblmdb0 libopenjp2-7 libjpeg62-turbo zlib1g \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m venv /opt/octoprint && /opt/octoprint/bin/pip install --no-cache-dir "OctoPrint==${OCTOPRINT_VERSION}"
+
+RUN git clone --depth 1 --branch "${MOONRAKER_REF}" https://github.com/Arksine/moonraker.git /opt/moonraker-src \
+  && rm -rf /opt/moonraker-src/.git && echo "${MOONRAKER_REF}" > /opt/moonraker-src/moonraker/.version \
+  && python3 -m venv /opt/moonraker \
+  && /opt/moonraker/bin/pip install --no-cache-dir -r /opt/moonraker-src/scripts/moonraker-requirements.txt
+
+COPY printers/ /opt/ea-printers/
+RUN chmod +x /opt/ea-printers/start.sh \
+  && useradd --create-home --uid 1000 printer && mkdir -p /data && chown printer:printer /data
+USER printer
+EXPOSE 5000 7125
+CMD ["/opt/ea-printers/start.sh"]
