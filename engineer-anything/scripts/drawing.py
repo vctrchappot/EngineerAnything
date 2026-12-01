@@ -4,6 +4,7 @@ import argparse
 import datetime
 import json
 import math
+import os
 from collections import Counter
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -27,29 +28,77 @@ def _sample_edges(edges, samples_per_edge=18):
     return polylines
 
 
-def _detect_circles(edges):
-    """Extract projected closed circular features (cx, cy, radius) for centerlines and hole callouts."""
-    circles = []
-    seen = []
+def _circumcircle(a, b, c):
+    (ax, ay), (bx, by), (cx, cy) = a, b, c
+    d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-9:
+        return None
+    a2, b2, c2 = ax * ax + ay * ay, bx * bx + by * by, cx * cx + cy * cy
+    ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d
+    uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d
+    return ux, uy, math.hypot(ax - ux, ay - uy)
+
+
+def _detect_circles(edges, min_radius=0.4, tol=0.02):
+    """Find full circles (cx, cy, r) among projected edges for centerlines and hole callouts.
+
+    OCCT HLR returns projected circles as split ELLIPSE/BSPLINE fragments, so each curved
+    fragment is fitted with a circumcircle, verified at a 4th point, clustered by center and
+    radius, and accepted only when the cluster covers >= ~260 degrees of arc.
+    """
+    clusters = []  # [cx, cy, r, covered_length]
     for edge in edges:
-        if edge.geom_type.name != "CIRCLE":
+        if edge.geom_type.name == "LINE" or edge.length < 1e-6:
             continue
+        pts = [(float(q.X), float(q.Y)) for q in (edge.position_at(t) for t in (0.0, 1 / 3, 2 / 3, 0.5))]
+        fit = _circumcircle(*pts[:3])
+        if fit is None:
+            continue
+        cx, cy, r = fit
+        if r < min_radius or abs(math.hypot(pts[3][0] - cx, pts[3][1] - cy) - r) > tol * max(1.0, r):
+            continue
+        for cl in clusters:
+            if math.hypot(cx - cl[0], cy - cl[1]) < 0.05 and abs(r - cl[2]) < 0.05:
+                cl[3] += edge.length
+                break
+        else:
+            clusters.append([cx, cy, r, edge.length])
+    return [(cx, cy, r) for cx, cy, r, covered in clusters if covered >= 1.45 * math.pi * r]
+
+
+ISO_5455_SCALES = (50, 20, 10, 5, 2, 1, 1 / 2, 1 / 5, 1 / 10, 1 / 20, 1 / 50, 1 / 100, 1 / 200, 1 / 500, 1 / 1000)
+A3_PX_PER_MM = 1188.0 / 420.0  # SVG viewBox units per sheet millimetre
+
+
+def _iso_scale(max_px_per_model_mm):
+    """Largest ISO 5455 recommended scale that still fits; returns (ratio, label)."""
+    limit = max_px_per_model_mm / A3_PX_PER_MM
+    ratio = next((r for r in ISO_5455_SCALES if r <= limit + 1e-9), ISO_5455_SCALES[-1])
+    label = f"{ratio:g}:1" if ratio >= 1 else f"1:{1 / ratio:g}"
+    return ratio, label
+
+
+def _through_hole_filter(part, circles, center, bb, probes=5):
+    """Keep top-view circles that bound empty space (holes, counterbores, blind holes).
+
+    Convex bosses and pads also project as full circles. A ring just inside the circle (0.85 r)
+    is void at some depth for a hole, but solid at every depth for a pad, even one with a
+    smaller central bore. Top-view viewport coordinates are camera-centred:
+    model X = vx + centre.X, model Y = vy + centre.Y.
+    """
+    holes = []
+    z0, z1 = float(bb.min.Z), float(bb.max.Z)
+    zs = [z0 + (z1 - z0) * (k + 0.5) / probes for k in range(probes)]
+    angles = [math.radians(a) for a in (0, 90, 180, 270)]
+    for vx, vy, r in circles:
+        X, Y = vx + float(center.X), vy + float(center.Y)
+        ring = [(X + 0.85 * r * math.cos(a), Y + 0.85 * r * math.sin(a)) for a in angles]
         try:
-            r = float(edge.radius)
-            c = edge.arc_center
-            cx, cy = float(c.X), float(c.Y)
+            if any(all(not part.is_inside((px, py, z)) for px, py in ring) for z in zs):
+                holes.append((vx, vy, r))
         except Exception:
-            continue
-        if r < 0.4:
-            continue
-        # Only full or near-full circles (>= 270 deg) for centerlines
-        if edge.length < 1.45 * math.pi * r:
-            continue
-        if any(math.hypot(cx - sx, cy - sy) < 0.25 and abs(r - sr) < 0.25 for sx, sy, sr in seen):
-            continue
-        seen.append((cx, cy, r))
-        circles.append((cx, cy, r))
-    return circles
+            holes.append((vx, vy, r))  # undecidable -> keep (callout is reviewable, omission is not)
+    return holes
 
 
 def _polylines_bounds(polys):
@@ -139,7 +188,9 @@ def _extract_section_loops(part, axis, pos):
         outer = _wire_pts(face.outer_wire())
         inners = [_wire_pts(w) for w in face.inner_wires()]
         if len(outer) >= 3:
-            loops.append((outer, inners))
+            loops.append((outer, sorted(inners, key=lambda h: (round(min(q[0] for q in h), 4), round(min(q[1] for q in h), 4)))))
+    # OCCT returns section faces in run-dependent order; sort for byte-identical SVG output.
+    loops.sort(key=lambda lp: (round(min(q[0] for q in lp[0]), 4), round(min(q[1] for q in lp[0]), 4)))
     return loops
 
 
@@ -166,6 +217,7 @@ def generate_iso_drawing(
     section_plane=None,
     notes=None,
     auto_holes=True,
+    drawing_date=None,
 ):
     """Project a build123d Part into an A3 ISO technical drawing SVG with HLR, centerlines, optional hatched section & title block."""
     bb = part.bounding_box()
@@ -183,34 +235,40 @@ def generate_iso_drawing(
         section_axis, section_pos = section_plane[0].upper(), float(section_plane[1])
         section_loops = _extract_section_loops(part, section_axis, section_pos)
 
-    view_defs = [
-        ("TOP VIEW (XY)", (center.X, center.Y, center.Z + dist), (0, 1, 0), (310, 225), (420, 275), True),
-        ("FRONT VIEW (XZ)", (center.X, center.Y - dist, center.Z), (0, 0, 1), (310, 565), (420, 250), True),
-        (
-            f"SECTION A-A ({section_axis}={section_pos:g})" if section_loops else "RIGHT VIEW (YZ)",
-            (center.X + dist, center.Y, center.Z),
-            (0, 0, 1),
-            (825, 550),
-            (380, 240),
-            True,
-        ),
-        ("ISOMETRIC VIEW", (center.X + dist, center.Y - dist, center.Z + dist * 0.85), (0, 0, 1), (825, 225), (420, 295), False),
-    ]
+    side_label = f"SECTION A-A ({section_axis}={section_pos:g})" if section_loops else None
+    if projection.lower() == "first":
+        # ISO E (first-angle): plan view BELOW the front view, view-from-left placed to its RIGHT.
+        view_defs = [
+            ("top", "TOP VIEW (XY)", (center.X, center.Y, center.Z + dist), (0, 1, 0), (310, 565), (420, 250), True),
+            ("front", "FRONT VIEW (XZ)", (center.X, center.Y - dist, center.Z), (0, 0, 1), (310, 225), (420, 275), True),
+            ("side", side_label or "LEFT VIEW (YZ)", (center.X - dist, center.Y, center.Z), (0, 0, 1), (825, 225), (380, 275), True),
+            ("iso", "ISOMETRIC VIEW", (center.X + dist, center.Y - dist, center.Z + dist * 0.85), (0, 0, 1), (825, 550), (420, 240), False),
+        ]
+    else:
+        # ISO A / ASME (third-angle): plan view ABOVE the front view, right view to its RIGHT.
+        view_defs = [
+            ("top", "TOP VIEW (XY)", (center.X, center.Y, center.Z + dist), (0, 1, 0), (310, 225), (420, 275), True),
+            ("front", "FRONT VIEW (XZ)", (center.X, center.Y - dist, center.Z), (0, 0, 1), (310, 565), (420, 250), True),
+            ("side", side_label or "RIGHT VIEW (YZ)", (center.X + dist, center.Y, center.Z), (0, 0, 1), (825, 550), (380, 240), True),
+            ("iso", "ISOMETRIC VIEW", (center.X + dist, center.Y - dist, center.Z + dist * 0.85), (0, 0, 1), (825, 225), (420, 295), False),
+        ]
 
     projected = []
     ortho_scales = []
     all_detected_holes = []
-    for idx, (label, origin, up, pos_xy, box_wh, is_ortho) in enumerate(view_defs):
-        if idx == 2 and section_loops:
+    for role, label, origin, up, pos_xy, box_wh, is_ortho in view_defs:
+        if role == "side" and section_loops:
             sec_polys = [outer for outer, _ in section_loops] + [h for _, inners in section_loops for h in inners]
             x0, y0, x1, y1 = _polylines_bounds(sec_polys)
             w, h = max(x1 - x0, 1e-3), max(y1 - y0, 1e-3)
             fit_scale = min((box_wh[0] * 0.72) / w, (box_wh[1] * 0.72) / h)
             ortho_scales.append(fit_scale)
-            projected.append((label, [], [], [], (x0, y0, x1, y1), pos_xy, fit_scale, True, True))
+            projected.append((role, label, [], [], [], (x0, y0, x1, y1), pos_xy, fit_scale, True, True))
             continue
 
-        vis_edges, hid_edges = part.project_to_viewport(origin, viewport_up=up)
+        # look_at must be the bbox centre used for the camera origins; build123d defaults to the centre
+        # of mass, which tilts the 'orthographic' views of asymmetric parts.
+        vis_edges, hid_edges = part.project_to_viewport(origin, viewport_up=up, look_at=(center.X, center.Y, center.Z))
         vis_polys = _sample_edges(vis_edges)
         hid_polys = _sample_edges(hid_edges) if is_ortho else []
         circles = _detect_circles(vis_edges) if is_ortho else []
@@ -221,11 +279,10 @@ def generate_iso_drawing(
         fit_scale = min((box_wh[0] * 0.72) / w, (box_wh[1] * 0.72) / h)
         if is_ortho:
             ortho_scales.append(fit_scale)
-        projected.append((label, vis_polys, hid_polys, circles, (x0, y0, x1, y1), pos_xy, fit_scale, is_ortho, False))
+        projected.append((role, label, vis_polys, hid_polys, circles, (x0, y0, x1, y1), pos_xy, fit_scale, is_ortho, False))
 
-    uniform_ortho_scale = min(ortho_scales) if ortho_scales else 1.0
-    mm_scale = uniform_ortho_scale / 2.8346
-    scale_label = f"{mm_scale:.2f}:1" if mm_scale >= 1.0 else f"1:{(1.0 / mm_scale):.2f}"
+    scale_ratio, scale_label = _iso_scale(min(ortho_scales) if ortho_scales else A3_PX_PER_MM)
+    uniform_ortho_scale = scale_ratio * A3_PX_PER_MM  # orthographic views are true to the stated scale
 
     svg_parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -267,7 +324,7 @@ def generate_iso_drawing(
 
     total_vis = total_hid = total_centerlines = 0
     hole_callouts = []
-    for idx, (label, vis_polys, hid_polys, circles, (x0, y0, x1, y1), (ox, oy), fit_scale, is_ortho, is_section) in enumerate(projected):
+    for idx, (role, label, vis_polys, hid_polys, circles, (x0, y0, x1, y1), (ox, oy), fit_scale, is_ortho, is_section) in enumerate(projected):
         sc = uniform_ortho_scale if is_ortho else fit_scale
         cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
         total_vis += len(vis_polys)
@@ -302,19 +359,19 @@ def generate_iso_drawing(
         bw, bh = (x1 - x0) * sc, (y1 - y0) * sc
         sx1, sx2 = ox - bw / 2.0, ox + bw / 2.0
         sy1, sy2 = oy - bh / 2.0, oy + bh / 2.0
-        if idx == 0 and section_loops and section_axis in ("X", "Y"):
+        if role == "top" and section_loops and section_axis in ("X", "Y"):
             if section_axis == "Y":
-                cy_sec = oy - (section_pos - cy) * sc
+                cy_sec = oy - ((section_pos - center.Y) - cy) * sc  # viewport frame is camera-centred
                 svg_parts.append(
                     f'<g class="cut-plane">'
-                    f'<line x1="{sx1 - 24:.2f}" y1="{cy_sec:.2f}" x2="{sx2 + 24:.2f}" y2="{cy_sec:.2f}" '
+                    f'<line x1="{sx1 - 24:.2f}" y1="{cy_sec:.2f}" x2="{sx2 + 44:.2f}" y2="{cy_sec:.2f}" '
                     f'stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="10,3,2,3"/>'
                     f'<text x="{sx1 - 30:.2f}" y="{cy_sec - 5:.2f}" font-size="10" font-weight="bold" fill="#b91c1c">A</text>'
-                    f'<text x="{sx2 + 24:.2f}" y="{cy_sec - 5:.2f}" font-size="10" font-weight="bold" fill="#b91c1c">A</text>'
+                    f'<text x="{sx2 + 38:.2f}" y="{cy_sec - 5:.2f}" font-size="10" font-weight="bold" fill="#b91c1c">A</text>'
                     f'</g>'
                 )
             elif section_axis == "X":
-                cx_sec = ox + (section_pos - cx) * sc
+                cx_sec = ox + ((section_pos - center.X) - cx) * sc
                 svg_parts.append(
                     f'<g class="cut-plane">'
                     f'<line x1="{cx_sec:.2f}" y1="{sy1 - 22:.2f}" x2="{cx_sec:.2f}" y2="{sy2 + 22:.2f}" '
@@ -324,30 +381,42 @@ def generate_iso_drawing(
                     f'</g>'
                 )
 
-        if idx == 0:  # TOP VIEW: width X, depth Y
+        if role == "top":  # TOP VIEW: width X, depth Y
             svg_parts.append(_dim_line_h(sx1, sx2, sy1 - 20, f"{sx:.2f}", sy1 - 3))
             svg_parts.append(_dim_line_v(sx2 + 22, sy1, sy2, f"{sy:.2f}", sx2 + 3))
-            if auto_holes and circles:
-                diam_counts = Counter(round(2.0 * r, 2) for _, _, r in circles)
-                # Annotate up to 2 distinct hole groups cleanly on top-left corner of Top view
-                for h_idx, (diam, cnt) in enumerate(sorted(diam_counts.items())[:2]):
-                    match = next(c for c in circles if round(2.0 * c[2], 2) == diam)
-                    hx = ox + (match[0] - cx) * sc
-                    hy = oy - (match[1] - cy) * sc
-                    lx = sx1 - 14
-                    ly = sy1 + 14 + h_idx * 18
+            holes = _through_hole_filter(part, circles, center, bb) if auto_holes else []
+            if holes:
+                circles = holes
+                diam_counts = Counter(round(2.0 * r, 2) for _, _, r in circles)  # visible top-view holes
+                # Annotate up to 4 hole groups; each leader starts on the hole edge nearest its label side.
+                side_count = {"left": 0, "right": 0}
+                for diam, cnt in sorted(diam_counts.items())[:4]:
+                    group = [c for c in circles if round(2.0 * c[2], 2) == diam]
+                    left_hole = min(group, key=lambda c: c[0])
+                    right_hole = max(group, key=lambda c: c[0])
+                    side = "left" if (left_hole[0] - x0) <= (x1 - right_hole[0]) else "right"
+                    hcx, hcy, hr = left_hole if side == "left" else right_hole
+                    hx, hy, hr_px = ox + (hcx - cx) * sc, oy - (hcy - cy) * sc, hr * sc
+                    slot = side_count[side]
+                    side_count[side] += 1
+                    ly = sy1 + 14 + slot * 18
+                    lx = sx1 - 14 if side == "left" else sx2 + 58
+                    ang = math.atan2(ly - hy, lx - hx)
+                    ex, ey = hx + hr_px * math.cos(ang), hy + hr_px * math.sin(ang)
+                    shelf = lx - 48 if side == "left" else lx + 48
                     lbl = f"{cnt}x Ø{diam:.2f}" if cnt > 1 else f"Ø{diam:.2f}"
                     hole_callouts.append(lbl)
+                    anchor, tx_lbl = ("end", shelf - 2) if side == "left" else ("start", shelf + 2)
                     svg_parts.append(
                         f'<g class="hole-callout">'
-                        f'<polyline points="{hx:.2f},{hy:.2f} {lx:.2f},{ly:.2f} {lx - 48:.2f},{ly:.2f}" '
-                        f'fill="none" stroke="#0f172a" stroke-width="0.6"/>'
-                        f'<text x="{lx - 50:.2f}" y="{ly + 2.5:.2f}" text-anchor="end" font-size="8.5" font-family="Helvetica, Arial, sans-serif" fill="#0f172a">{escape(lbl)}</text>'
+                        f'<polyline points="{ex:.2f},{ey:.2f} {lx:.2f},{ly:.2f} {shelf:.2f},{ly:.2f}" '
+                        f'fill="none" stroke="#0f172a" stroke-width="0.6" marker-start="url(#arr)"/>'
+                        f'<text x="{tx_lbl:.2f}" y="{ly + 2.5:.2f}" text-anchor="{anchor}" font-size="8.5" font-family="Helvetica, Arial, sans-serif" fill="#0f172a">{escape(lbl)}</text>'
                         f'</g>'
                     )
-        elif idx == 1:  # FRONT VIEW: height Z
+        elif role == "front":  # FRONT VIEW: height Z
             svg_parts.append(_dim_line_v(sx2 + 22, sy1, sy2, f"{sz:.2f}", sx2 + 3))
-        elif idx == 2:  # RIGHT / SECTION VIEW: width/height
+        elif role == "side":  # SIDE / SECTION VIEW: width/height
             svg_parts.append(_dim_line_h(sx1, sx2, sy1 - 20, f"{(x1 - x0):.2f}", sy1 - 3))
             svg_parts.append(_dim_line_v(sx2 + 22, sy1, sy2, f"{(y1 - y0):.2f}", sx2 + 3))
 
@@ -373,7 +442,7 @@ def generate_iso_drawing(
 
     # ISO Title block (bottom-right)
     tx, ty, tw, th = 674, 696, 480, 110
-    today = datetime.date.today().isoformat()
+    today = drawing_date or _default_date()
     proj_symbol = (
         # First-angle: trapezoid left, concentric circles right
         f'<polygon points="{tx + 14},{ty + 81} {tx + 36},{ty + 86} {tx + 36},{ty + 96} {tx + 14},{ty + 101}" fill="none" stroke="#0f172a" stroke-width="0.9"/>'
@@ -417,7 +486,7 @@ def generate_iso_drawing(
     return {
         "svg_file": str(out_path),
         "dimensions_mm": [round(sx, 4), round(sy, 4), round(sz, 4)],
-        "views": [v[0] for v in view_defs],
+        "views": [v[1] for v in view_defs],
         "visible_edge_count": total_vis,
         "hidden_edge_count": total_hid,
         "centerline_count": total_centerlines,
@@ -425,8 +494,18 @@ def generate_iso_drawing(
         "section_face_count": len(section_loops),
         "projection": projection,
         "scale": scale_label,
+        "scale_ratio": scale_ratio,
+        "hole_count": sum(int(n) for n in (lbl.split("x ")[0] if "x " in lbl else 1 for lbl in hole_callouts)),
         "tolerance": tolerance,
     }
+
+
+def _default_date():
+    """Honour SOURCE_DATE_EPOCH so that rebuilt drawings are byte-identical."""
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch and epoch.isdigit():
+        return datetime.datetime.fromtimestamp(int(epoch), tz=datetime.timezone.utc).date().isoformat()
+    return datetime.date.today().isoformat()
 
 
 def _parse_section_arg(spec):
@@ -451,6 +530,7 @@ def main():
     parser.add_argument("--projection", choices=("third", "first"), default="third")
     parser.add_argument("--section", help="Optional cross-section plane AXIS=POS (e.g. Y=0) replacing Right view with hatched Section A-A")
     parser.add_argument("--note", action="append", help="Custom engineering note line (repeatable)")
+    parser.add_argument("--date", help="Drawing date (YYYY-MM-DD); defaults to SOURCE_DATE_EPOCH or today")
     parser.add_argument("--no-auto-holes", action="store_true", help="Disable automatic hole diameter leader callouts")
     args = parser.parse_args()
     part = import_step(args.step_file)
@@ -463,6 +543,7 @@ def main():
         section_plane=_parse_section_arg(args.section),
         notes=args.note,
         auto_holes=not args.no_auto_holes,
+        drawing_date=args.date,
     )
     print(json.dumps(res, indent=2))
 
