@@ -1,0 +1,75 @@
+# Phase-4B Firmware & PCB Automation Container (extends the Phase-3 studio image)
+# Adds: PlatformIO Core (pinned) with the ST STM32 platform + GCC ARM toolchain pre-fetched,
+# Renode 1.17.0 (MCU/peripheral simulation), and Freerouting 2.5.0 (JAR on OpenJDK 25).
+# Build:  docker build -f Dockerfile.firmware -t engineer-anything-firmware:debian13 .
+# The base image must exist first:  docker build -f Dockerfile.studio -t engineer-anything-studio:debian13 .
+FROM engineer-anything-studio:debian13
+
+ARG PLATFORMIO_VERSION=6.2.0
+ARG PIO_STM32_PLATFORM=ststm32@20.0.0
+ARG RENODE_VERSION=1.17.0
+ARG FREEROUTING_VERSION=2.5.0
+ARG TARGETARCH
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PLATFORMIO_CORE_DIR=/opt/platformio \
+    PATH=/opt/pio-venv/bin:/opt/renode:$PATH
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3-venv python3-dev curl ca-certificates tar git gcc libc6-dev \
+      libicu76 \
+  && rm -rf /var/lib/apt/lists/*
+
+# PlatformIO Core in an isolated venv. Packages are pre-fetched by resolving a throwaway project
+# that uses the SAME pins as the benchmark firmware (GCC ARM 12.3 has linux_aarch64 + darwin_arm64 builds).
+RUN python3 -m venv /opt/pio-venv \
+  && /opt/pio-venv/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}" \
+  && mkdir -p /tmp/prefetch/src && cd /tmp/prefetch \
+  && printf '[env:prefetch]\nplatform = %s\nboard = blackpill_f411ce\nframework = cmsis\nplatform_packages = platformio/toolchain-gccarmnoneeabi@1.120301.0\n' "${PIO_STM32_PLATFORM}" > platformio.ini \
+  && printf 'int main(void){for(;;){}}\n' > src/main.c \
+  && pio run \
+  && cd / && rm -rf /tmp/prefetch && chmod -R a+rwX /opt/platformio
+
+# Renode portable (self-contained .NET runtime)
+RUN set -eux; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      arm64) RFILE="renode-${RENODE_VERSION}.linux-arm64-portable.tar.gz" ;; \
+      amd64) RFILE="renode-${RENODE_VERSION}.linux-portable.tar.gz" ;; \
+      *) echo "unsupported arch"; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/renode.tgz "https://github.com/renode/renode/releases/download/v${RENODE_VERSION}/${RFILE}"; \
+    mkdir -p /opt/renode && tar -xzf /tmp/renode.tgz -C /opt/renode --strip-components=1; rm /tmp/renode.tgz; \
+    /opt/renode/renode --version
+
+# Renode's Robot Framework test runner (renode-test) with its pinned requirements.
+# --system-site-packages keeps NumPy/SciPy from the studio base usable from the same python3.
+RUN python3 -m venv --system-site-packages /opt/renode-venv \
+  && /opt/renode-venv/bin/pip install --no-cache-dir -r /opt/renode/tests/requirements.txt
+ENV PATH=/opt/renode-venv/bin:$PATH
+
+# Freerouting: official JAR on Debian's OpenJDK 25 (the JAR targets class-file 69 = Java 25).
+# The native freerouting-cli 2.5.0 linux-arm64 build was evaluated and rejected: it stalls forever
+# after "Job ... started" (0 % CPU), with or without network/GUI settings.
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-25-jre-headless \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /opt/freerouting \
+  && curl -fsSL -o /opt/freerouting/freerouting.jar \
+       "https://github.com/freerouting/freerouting/releases/download/v${FREEROUTING_VERSION}/freerouting-${FREEROUTING_VERSION}.jar" \
+  && printf '#!/bin/sh\nexec java -Djava.awt.headless=true -jar /opt/freerouting/freerouting.jar --gui.enabled=false --profile.allow_telemetry=false --usage_and_diagnostic_data.disable_analytics=true "$@"\n' > /usr/local/bin/freerouting \
+  && chmod +x /usr/local/bin/freerouting
+
+# Stock KiCad global library tables (a normal desktop install creates these on first launch);
+# without them kicad-cli ERC reports every library symbol as "library not configured".
+ENV KICAD9_SYMBOL_DIR=/usr/share/kicad/symbols \
+    KICAD9_FOOTPRINT_DIR=/usr/share/kicad/footprints \
+    KICAD9_3DMODEL_DIR=/usr/share/kicad/3dmodels
+RUN for home in /root /tmp/kicad-home; do \
+      mkdir -p "$home/.config/kicad/9.0" \
+      && cp /usr/share/kicad/template/sym-lib-table /usr/share/kicad/template/fp-lib-table "$home/.config/kicad/9.0/"; \
+    done && chmod -R a+rwX /tmp/kicad-home
+
+# Warm Renode's download cache (STM32F4 SVD referenced by platforms/cpus/stm32f4.repl) so
+# simulations run with --network none.
+RUN printf 'mach create "warm"\nmachine LoadPlatformDescription @platforms/cpus/stm32f4.repl\n' > /tmp/warm.resc \
+  && timeout 120 renode --disable-xwt --plain --console -e "include @/tmp/warm.resc; q" \
+  && ls /root/.config/renode/cached_binaries | grep -q . && rm /tmp/warm.resc

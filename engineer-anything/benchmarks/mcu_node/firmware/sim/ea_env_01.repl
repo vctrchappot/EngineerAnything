@@ -1,0 +1,31 @@
+// EA-ENV-01 board model for Renode 1.17: STM32F4 core + the parts on our PCB (see ../../design.json).
+// STM32F411 shares the F4 peripheral addresses used here (RCC, GPIOA-C, USART2, I2C1, IWDG, SysTick).
+using "platforms/cpus/stm32f4.repl"
+
+nvic:
+    systickFrequency: 16000000      // board runs from the 16 MHz HSI, no PLL
+
+// BOOT0 is pulled low by R1, so main flash is aliased at 0x00000000. The generic stm32f4.repl only
+// maps flash at 0x08000000; without the alias a watchdog/system reset fetches the vector table from
+// unmapped memory and the core never restarts.
+flash: @ {
+        sysbus 0x08000000;
+        sysbus 0x00000000
+    }
+
+sht45: Sensors.EA_SHT4x @ i2c1 0x44 // U3, address 0x44 (SHT45-AD1B); model in EA_SHT4x.cs, include it first
+
+led_status: Miscellaneous.LED @ gpioPortC 13
+    invert: true                    // D1 is wired 3V3 -> R4 -> LED -> PC13 (active low)
+
+led_alarm: Miscellaneous.LED @ gpioPortB 0
+
+button_ack: Miscellaneous.Button @ gpioPortA 0
+    invert: true                    // SW1 pulls PA0 to GND when pressed
+    -> gpioPortA@0
+
+gpioPortC:
+    13 -> led_status@0
+
+gpioPortB:
+    0 -> led_alarm@0

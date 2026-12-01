@@ -1,0 +1,10 @@
+# CAD / CGI Python stack used by drawing.py, dxf_audit.py, cad_features.py, critique.py, the
+# benchmark CAD scripts and tests. Versions are the ones the benchmarks were verified with
+# (macOS arm64 venv and CI ubuntu x86_64, Python 3.12). build123d pulls the OCP (OpenCASCADE) wheel.
+build123d==0.13.0
+trimesh==5.2.2
+matplotlib==3.11.2
+pygltflib==1.16.5
+ezdxf==1.4.5
+numpy==2.5.5
+scipy==1.18.1

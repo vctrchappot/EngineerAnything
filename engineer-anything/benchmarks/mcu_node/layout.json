@@ -1,0 +1,65 @@
+{
+  "_doc": "EA-ENV-01 placement. Origin = board top-left, KiCad Y down, mm. Sensor U3 sits on a right-edge tongue behind a milled 1.2 mm thermal-isolation slot.",
+  "outline": {"w": 50.0, "h": 32.0, "corner_r": 2.0},
+  "cutouts": [[[41.4, 8.0], [42.6, 8.0], [42.6, 24.0], [41.4, 24.0]]],
+  "rules": {"clearance": 0.15, "track": 0.2, "track_min": 0.15, "via_d": 0.6, "via_drill": 0.3, "edge_clearance": 0.3, "hole_clearance": 0.25},
+  "edge_keepout_mm": 0.5,
+  "keepouts": [
+    {"name": "sensor-thermal-island", "rect": [42.6, 8.0, 50.0, 24.0], "layers": ["F.Cu", "B.Cu"], "no_pour": true,
+     "_why": "No copper pour on the sensor tongue: pour would conduct LDO/MCU heat into the SHT45 and bias T."}
+  ],
+  "netclasses": {
+    "Power": {"nets": ["VBUS", "+5V"], "track": 0.5, "clearance": 0.2},
+    "Supply": {"nets": ["+3V3", "GND"], "track": 0.3, "clearance": 0.15}
+  },
+  "edge_parts": {"J1": "left"},
+  "escapes": {"U3": {"length": 1.0, "width": 0.2,
+                     "_why": "SHT4x footprint keepout leaves 0.30 mm notches around the pads; locked outward stubs let Freerouting connect without violating it."}},
+  "height_envelopes_mm": {
+    "_why": "Top-side height envelopes above the board surface for enclosure clearance. ASSUMED conservative upper bounds (no 3D models in the build image); confirm against each MPN datasheet before tooling.",
+    "default": 1.6,
+    "J1": 3.6, "J2": 8.8, "J3": 8.8, "SW1": 2.0, "D3": 2.7,
+    "H1": 0.0, "H2": 0.0, "H3": 0.0, "H4": 0.0
+  },
+  "user_interface": {
+    "usb": {"ref": "J1", "wall": "left"},
+    "light_windows": ["D1", "D2"],
+    "button_access": ["SW1"],
+    "service_headers": ["J2", "J3"],
+    "sensor_vent": {"ref": "U3", "wall": "right"}
+  },
+  "placements": {
+    "J1":  {"x": 3.92, "y": 16.0, "rot": 270},
+    "R6":  {"x": 10.0, "y": 20.6, "rot": 0},
+    "R7":  {"x": 10.0, "y": 22.4, "rot": 0},
+    "F1":  {"x": 10.5, "y": 11.5, "rot": 90},
+    "D3":  {"x": 12.0, "y": 5.5,  "rot": 180},
+    "C1":  {"x": 14.0, "y": 11.5, "rot": 90},
+    "U2":  {"x": 16.0, "y": 16.0, "rot": 0},
+    "C2":  {"x": 16.0, "y": 20.0, "rot": 0},
+    "U1":  {"x": 28.0, "y": 16.0, "rot": 0},
+    "C3":  {"x": 24.4, "y": 10.2, "rot": 0},
+    "C4":  {"x": 33.4, "y": 12.0, "rot": 90},
+    "C5":  {"x": 31.0, "y": 21.6, "rot": 0},
+    "C6":  {"x": 21.4, "y": 12.6, "rot": 90},
+    "C7":  {"x": 22.4, "y": 19.0, "rot": 90},
+    "C8":  {"x": 27.6, "y": 21.6, "rot": 0},
+    "C9":  {"x": 22.4, "y": 15.8, "rot": 90},
+    "R1":  {"x": 27.6, "y": 10.4, "rot": 0},
+    "R2":  {"x": 32.0, "y": 8.4,  "rot": 0},
+    "R3":  {"x": 32.0, "y": 6.6,  "rot": 0},
+    "U3":  {"x": 46.5, "y": 15.0, "rot": 270},
+    "C10": {"x": 46.5, "y": 18.4, "rot": 0},
+    "R4":  {"x": 37.4, "y": 8.0,  "rot": 90},
+    "D1":  {"x": 37.4, "y": 11.4, "rot": 90},
+    "R5":  {"x": 37.4, "y": 20.6, "rot": 90},
+    "D2":  {"x": 37.4, "y": 24.0, "rot": 90},
+    "SW1": {"x": 37.4, "y": 16.0, "rot": 90},
+    "J2":  {"x": 19.0, "y": 28.6, "rot": 90},
+    "J3":  {"x": 21.5, "y": 3.4,  "rot": 90},
+    "H1":  {"x": 3.0,  "y": 3.0},
+    "H2":  {"x": 47.0, "y": 3.0},
+    "H3":  {"x": 3.0,  "y": 29.0},
+    "H4":  {"x": 47.0, "y": 29.0}
+  }
+}
