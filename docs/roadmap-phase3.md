@@ -2,6 +2,10 @@
 
 > **Status:** All five Phase 3 pillars (**3A–3E**) have been implemented, verified end-to-end, and released in **EngineerAnything `v3.0.0`**.
 
+## Roadmap scope
+
+Measure roadmap progress through digital engineering and prototype preparation. The completion criteria cover editable sources, reproducible builds, digital checks, manufacturing exports, and instructions for assembly and physical testing. Physical verification is deferred and excluded from roadmap completion metrics. Benchmarks exercise software and digital artifacts, including simulations and virtual printer integrations where applicable.
+
 ## Evolution Summary (Phase 1 → Phase 2 → Phase 3)
 
 - **Phase 1 (Foundation & Universal Architecture):** 1 master skill (`engineer-anything`) + 10 modular domain skills, 22 quality gates, `interfaces.json` ICDs, 9 stdlib engineering auditors (`checks.py`), MOQ landed costing, SHA-256 release manifests, multi-client sync.

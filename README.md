@@ -2,7 +2,7 @@
 
 # EngineerAnything — Universal Modular Engineering Master Skill
 
-A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, active engineering system that equips AI coding agents with **structured workflows, reusable parametric & drawing modules, machine-queryable tool/library/producer catalogs, download links, APIs, MCP templates, and deterministic verification pipelines** — enabling autonomous execution of technical, digital, and physical projects from initial brief to manufacturing or pipeline release.
+A provider-independent, [Agent Skills](https://agentskills.io/)-compliant engineering system that equips AI coding agents with **structured workflows, reusable parametric and drawing modules, machine-queryable catalogs, MCP templates, and deterministic verification pipelines**. The current roadmap covers editable engineering sources, digital verification, manufacturing packages, and instructions for assembly and testing. Physical verification is deferred.
 
 ## Documentation
 
