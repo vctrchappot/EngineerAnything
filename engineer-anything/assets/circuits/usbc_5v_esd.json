@@ -1,0 +1,18 @@
+{
+  "id": "usbc_5v_esd",
+  "name": "USB-C 5V Sink Power Entry with ESD & Overcurrent Protection",
+  "voltage_in_v": "4.75-5.25",
+  "max_current_a": 1.5,
+  "mandatory_rules": [
+    "Connect separate 5.1 kOhm 1% pull-down resistors from CC1 to GND and CC2 to GND (never tie CC1 and CC2 together; breaks e-marked cables).",
+    "Place USBLC6-2SC6 ESD diode array directly adjacent to USB-C D+/D-/VBUS pins before branching.",
+    "Include resettable PTC polyfuse (1.5A hold / 3.0A trip) and 5.5V unidirectional TVS diode on VBUS.",
+    "Maintain 90 Ohm +/- 10% differential impedance on USB 2.0 D+/D- pair and keep shield-to-GND strategy documented."
+  ],
+  "bom_reference": [
+    {"ref": "J_USB", "part": "USB-C 16-pin receptacle", "mpn": "USB4105-GF-A", "manufacturer": "GCT"},
+    {"ref": "D_ESD", "part": "USB 2.0 ESD array", "mpn": "USBLC6-2SC6", "manufacturer": "STMicroelectronics"},
+    {"ref": "R_CC1,R_CC2", "part": "5.1 kOhm 1% 0603 resistor", "mpn": "RC0603FR-075K1L", "manufacturer": "Yageo"},
+    {"ref": "F_USB", "part": "1.5A PTC resettable fuse 1206", "mpn": "MF-NSMF150-2", "manufacturer": "Bourns"}
+  ]
+}
