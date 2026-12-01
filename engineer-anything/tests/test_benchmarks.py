@@ -1,4 +1,4 @@
-"""End-to-end integration test executing all 14 EngineerAnything benchmarks."""
+"""End-to-end integration test executing all 15 EngineerAnything benchmarks (as far as local images allow)."""
 import json
 import shutil
 import subprocess
@@ -34,6 +34,13 @@ def _docker_mode():
     return "none"
 
 
+def _has_firmware_image():
+    docker = shutil.which("docker")
+    return bool(docker) and subprocess.run(
+        [docker, "image", "inspect", "engineer-anything-firmware:debian13"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
 class BenchmarkIntegrationTests(unittest.TestCase):
     @unittest.skipUnless(_has_cad_env(), "CAD/CGI Python environment not present")
     def test_end_to_end_benchmarks(self):
@@ -66,6 +73,10 @@ class BenchmarkIntegrationTests(unittest.TestCase):
                     "fea-3d-bracket", "studio-spice-blender",
                     "carbon-drone-chassis", "rust-safety-actuator",
                 ]
+                if _has_firmware_image():
+                    expected.append("mcu-env-node")
+                for b in expected:
+                    cmd.extend(["--bench", b])
 
             proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             self.assertEqual(proc.returncode, 0, f"Benchmark runner failed:\n{proc.stderr}\n{proc.stdout}")
