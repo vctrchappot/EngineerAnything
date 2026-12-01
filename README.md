@@ -54,7 +54,7 @@ A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, activ
 - **`drawing.py`** — True OCCT Hidden-Line-Removal (`HLR`) **ISO 2D multi-view technical SVG drawing generator** (ISO 5455 scales, first/third-angle, hatched sections, centerlines, hole callouts)
 - **`dxf_audit.py`** — CNC/laser/waterjet DXF DFM auditor (closed contours, nesting, internal corners vs. cutter radius, hole limits, duplicates, units)
 - **`blender_studio.py`** — Headless Blender 4.3 `bpy` Cycles 3-point studio render (`pbr` / `clay` / `clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
-- **`adapters/`** — 3 strictly read-only ecosystem adapters: `fetch_pbr.py` (Poly Haven CC0 API + SHA-256), `fetch_eda_part.py` (`easyeda2kicad` + `.kicad_mod` audit), `quote_parts.py` (BOM lifecycle/stock risk normalizer → `engineer.py cost`)
+- **`adapters/`** — 3 strictly read-only ecosystem adapters: `fetch_pbr.py` (Poly Haven CC0 API + SHA-256), `fetch_eda_part.py` (`easyeda2kicad` + `.kicad_mod` audit), `quote_parts.py` (BOM lifecycle/stock risk normalizer → `engineer.py cost`). Also `printer_link.py`, a gated OctoPrint / Moonraker / PrusaLink client: read-only by default; writes need `--authorize`, a G-code preflight, a ready printer and an audit log. Verified against real OctoPrint 2.0.2 (Virtual Printer) and Moonraker v0.9.3.
 
 ## Quickstart
 
@@ -76,13 +76,13 @@ python3 engineer-anything/scripts/engineer.py producers --process pcb --region E
 # Audit a CNC/laser DXF before upload (exit 2 = blocking defect)
 /tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/dxf_audit.py part.dxf --process cnc --thickness 6 --min-tool-radius 3
 
-# Run all 15 end-to-end benchmarks, the 50-test suite, and skill routing evals
+# Run all 15 end-to-end benchmarks, the 58-test suite, and skill routing evals
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 python3 -m unittest discover -s engineer-anything/tests -v
 python3 engineer-anything/scripts/eval_skills.py
 ```
 
-## Verified end-to-end benchmarks (15 / 15 passing · 50 / 50 tests OK)
+## Verified end-to-end benchmarks (15 / 15 passing · 58 / 58 tests OK)
 
 See [`engineer-anything/benchmarks/README.md`](engineer-anything/benchmarks/README.md):
 
