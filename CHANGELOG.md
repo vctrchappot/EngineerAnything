@@ -2,6 +2,35 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [3.2.0] — 2026-12-01 (Phase 4B: MCU Hybrid Device, Schematic-to-Fab Pipeline, Firmware HIL)
+
+### Added
+- **Generated-board pipeline (`engineer-anything/scripts/eda/`):**
+  - `sch_gen.py`: JSON design → editable KiCad 9 schematic, with power symbols, PWR_FLAGs and explicit no-connects.
+  - `pcb_gen.py`: netlist + layout JSON → board. Covers outline/slots, keepout bands, netclasses, KIID-linked footprints, pin/pad and edge-connector checks, and locked pad-escape stubs.
+  - `route.py`: Freerouting DSN/SES round trip in separate pcbnew processes. Neck-down tracks are widened, GND is poured (SMD solid, THT thermal) and DRC-reported debris is removed. Each attempt is scored by KiCad DRC.
+  - `pcb_text.py`: text-level edits plus `canonicalize()` and `permute_dsn()`, which make the board deterministic.
+  - Guide: `references/pcb-pipeline.md`.
+- **`benchmarks/Dockerfile.firmware`:** KiCad 9.0.2, Freerouting 2.5.0 JAR on OpenJDK 25, PlatformIO 6.2 (ststm32@20.0.0, pinned GCC 12.3.1), Renode 1.17.0 with a warmed SVD cache. All offline.
+- **Benchmark `#15 mcu-env-node` (EA-ENV-01).** An STM32F411CEU6 + SHT45 environmental monitor with USB-C 5 V in, a PTC fuse, a SMAJ5.0A TVS and an AP2112K LDO:
+  - Board: 32 parts on 50×32 mm, with the sensor on a slot-isolated tongue. ERC 0; DRC 0 violations / 0 unconnected / 0 schematic parity.
+  - Fab package: Gerbers, drill, CPL, BOM and STEP.
+  - Firmware: bare-metal (3716 B flash). Host tests run plain and under ASan/UBSan. A Renode Robot suite passes 5/5, using a byte-accurate, fault-injecting SHT4x model (`EA_SHT4x.cs`).
+  - Enclosure: PETG, generated from the routed board's `interface.json` (`enclosure.py`). It has a clamp-screw stack, a baffled vented sensor chamber and a flexure key. 0 mm³ collisions, sliced.
+  - Reproducibility: a clean rebuild must reproduce the `.kicad_pcb` and the firmware `.bin` byte for byte.
+- **`tests/test_phase4b_eda.py`** (10 tests): canonicalization, DSN permutation, track width/uuid edits, the s-expression round trip, design/layout contracts, and the firmware host suite.
+
+### Changed
+- `tools.json`: `freerouting`, `platformio` and `renode` are now **verified**, each with recorded limitations. `kicad` has a second validated environment. Runtime-verified tools: **16 / 77**.
+- `benchmarks/run.py`: `docker_run(..., hostname=)` (Java/log4j under `--network none`). The end-to-end test includes #15 when the firmware image exists.
+- Test suite: **50 / 50**. Benchmarks: **15 / 15** passing.
+
+### Honesty notes
+- #15 procurement carries real MPNs from the KiCad BOM and **no prices**. The `cost`/`availability` gates, REQ-006 (landed cost) and REQ-007 (±0.5 °C bench accuracy) stay **pending** until a live quote and a physical test exist.
+- Enclosure clearances are checked against **assumed** component height envelopes (`layout.json`), because the image has no KiCad 3D models.
+
+---
+
 ## [3.1.0] — 2026-12-01 (Phase 4A: Manufacturing Drawings & DXF DFM Audit)
 
 ### Added
