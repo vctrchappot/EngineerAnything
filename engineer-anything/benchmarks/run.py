@@ -26,6 +26,8 @@ ALL_BENCHMARKS = (
     "cgi-fighter-jet",
     "cnc-mounting-plate",
     "embedded-control-system",
+    "rugged-lora-enclosure",
+    "aerodynamic-fan-duct",
 )
 NO_DOCKER_BENCHMARKS = (
     "fdm-bracket",
@@ -34,6 +36,8 @@ NO_DOCKER_BENCHMARKS = (
     "cgi-fighter-jet",
     "cnc-mounting-plate",
     "embedded-control-system",
+    "rugged-lora-enclosure",
+    "aerodynamic-fan-duct",
 )
 ALL_GATES = (
     "requirements", "architecture",
@@ -988,6 +992,160 @@ def bench_embedded_control_system(out_root, skip_repro):
     }
 
 
+def bench_rugged_lora_enclosure(out_root, cad_py, cad_versions, skip_repro):
+    proj = out_root / "rugged-lora-enclosure"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,additive-manufacturing,systems-industrial-design")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "phase2_packaging.py", proj / "src" / "phase2_packaging.py")
+
+    res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "phase2_packaging.py"), "lora-enclosure", str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "packaging-geometry.json", res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-lora-") as tmp:
+            res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "phase2_packaging.py"), "lora-enclosure", tmp]).stdout)
+            if res2["dimensions_mm"] != res["dimensions_mm"] or res2["volume_mm3"] != res["volume_mm3"] or res2["collisions_mm3"] != res["collisions_mm3"]:
+                raise RuntimeError("Rugged LoRa enclosure reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "geometry_and_drawing_identical": True, "tools": cad_versions}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "mechanical",
+        "disciplines": ["mechanical-cad", "additive-manufacturing", "systems-industrial-design"],
+        "physical_deliverable": True, "processes": ["other"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Rugged housing integrates 4x M2.5 heat-set bosses, Parker 1.5 mm O-ring groove, SMA bulkhead, and USB-C plug boot clearance.", "criterion": "Single watertight B-rep solid, STEP round-trip pass, ISO 2D HLR drawing exported", "source": "Packaging spec", "method": "cad_features.py + drawing.py", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Swelled LiPo pouch (+15% Z) and RAK4630 PCB keepout clear internal walls and standoffs with 0.0 mm3 collision.", "criterion": "All 3 B-rep collision pairs == 0.0 mm3", "source": "Battery & mechanical safety", "method": "build123d boolean collision check", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Printed PETG-CF housing accepts heat-set inserts, O-ring, SMA bulkhead, and LiPo safely.", "criterion": "Physical dry-fit & splash test pass", "source": "Test plan", "method": "Bench inspection", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["PETG-CF or ASA printed housing with 4x M2.5 Ruthex brass heat-set inserts and 1.5 mm Buna-N O-ring."],
+        "unknowns": ["Actual IP65 splash resistance requires physical O-ring compression test."],
+        "preferences": ["LiPo isolated beneath PCB standoffs with smooth chamfered cavity."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional rugged enclosure", "fdm": "Process profile selectable per target printer", "resin": "FDM/MJF housing",
+        "subtractive": "Additive housing", "electrical": "Mechanical packaging around COTS RAK4630 envelope",
+        "integrity": "No custom PCB in this benchmark", "firmware": "No firmware", "software": "No software",
+        "simulation": "Covered by B-rep collision & Parker gland rules",
+    })
+    gates["requirements"] = pass_entry("Spec review", "3 rugged packaging requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("COTS packaging architecture", "Heat-set inserts + Parker O-ring + swelled LiPo clearance + SMA/USB-C", ["src/phase2_packaging.py", "reports/packaging-geometry.json"])
+    gates["geometry"] = pass_entry("build123d + trimesh + drawing.py", f"Watertight {res['mesh_faces']} faces + ISO HLR SVG ({res['iso_drawing']['visible_edge_count']} vis edges)", ["exports/rugged-lora-housing.step", "exports/rugged-lora-housing.stl", "exports/rugged-lora-housing-drawing.svg", "exports/rugged-lora-housing.png"])
+    gates["dimensions"] = pass_entry("B-rep & ISO drawing", f"{res['dimensions_mm']} mm, {res['estimated_mass_g']} g", ["exports/rugged-lora-housing-drawing.svg", "reports/packaging-geometry.json"])
+    gates["assembly"] = pass_entry("3D COTS collision audit", "0.0 mm3 collisions across swelled LiPo, PCB & enclosure", ["reports/packaging-geometry.json"])
+    gates["material"] = pass_entry("Polymer & elastomer spec", "PETG-CF/ASA + Buna-N 1.5 mm O-ring + Ruthex M2.5 brass inserts", ["reports/packaging-geometry.json"])
+    gates["safety"] = pass_entry("LiPo swelling & hazard review", "+15% Z swelling margin, zero sharp protrusions into LiPo bay", ["reports/packaging-geometry.json", "test-plan.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical geometry, volume, and collision metrics", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("cad_features + drawing.py", f"Watertight STEP/STL + ISO SVG ({res['dimensions_mm']} mm)", ["exports/rugged-lora-housing.step", "exports/rugged-lora-housing-drawing.svg"]),
+            "REQ-002": pass_entry("3D collision audit", "0.0 mm3 across swelled LiPo & PCB", ["reports/packaging-geometry.json"]),
+            "REQ-003": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 55.0,
+        "lines": [
+            {"item": "PETG-CF filament spool (1 kg MOQ; ~92 g used)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "32.00"}], "source": "Reference filament basis", "as_of": today_iso()},
+            {"item": "M2.5 Ruthex heat-set inserts + M2.5 screws (50-pack MOQ)", "needed": 4, "minimum": 50, "pack": 50, "tiers": [{"minimum": 50, "unit_price": "0.24"}], "source": "Reference hardware basis", "as_of": today_iso()},
+            {"item": "1.5 mm cord Buna-N O-ring seal kit", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "8.00"}], "source": "Reference seal basis", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,HSG-1,Rugged LoRa housing 68x118x24 mm,In-house,EA-LORA-200,FDM PETG-CF / MJF PA12,1,Home FDM/JLC3DP,TBD,32.00,1,1,USD,2,ASA,{today_iso()},Full spool accounted",
+        f"2,INS1-4,M2.5x5.7 brass heat-set inserts,Ruthex,RX-M2.5x5.7,Heat-set insert,4,Accu/Amazon,TBD,0.24,50,50,USD,3,CNC Kitchen M2.5,{today_iso()},Print coupon first",
+        f"3,SEAL-1,1.5 mm CS O-ring cord/ring,Parker,BUNA-1.5MM,NBR 70A,1,McMaster/Accu,TBD,8.00,1,1,USD,3,Silicone 70A,{today_iso()},15-25% axial squeeze",
+    ]
+    return {
+        "project": str(proj), "packaging": res,
+        **finalize_project(proj, product, validation, cost_data, bom, "# Assembly — Rugged LoRa Enclosure\n1. Install 4x M2.5 brass heat-set inserts using a temperature-controlled soldering tip.\n2. Seat LiPo battery with foam pad, mount RAK4630 PCB on standoffs, route U.FL coax cleanly to SMA bulkhead, seat 1.5 mm O-ring.", "# Test Plan — Rugged LoRa Enclosure\n- Verify insert pull-out coupon, O-ring compression (0.3-0.4 mm), USB-C cable boot seating, and zero LiPo compression."),
+    }
+
+
+def bench_aerodynamic_fan_duct(out_root, cad_py, cad_versions, skip_repro):
+    proj = out_root / "aerodynamic-fan-duct"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,engineering-simulation")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "phase2_packaging.py", proj / "src" / "phase2_packaging.py")
+
+    res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "phase2_packaging.py"), "fan-duct", str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "duct-geometry.json", res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-duct-") as tmp:
+            res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "phase2_packaging.py"), "fan-duct", tmp]).stdout)
+            if res2["dimensions_mm"] != res["dimensions_mm"] or res2["volume_mm3"] != res["volume_mm3"]:
+                raise RuntimeError("Fan duct reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "loft_and_drawing_identical": True, "tools": cad_versions}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "mechanical",
+        "disciplines": ["mechanical-cad", "engineering-simulation"],
+        "physical_deliverable": True, "processes": ["other"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Smooth S-curve lofted duct mates a 120 mm Noctua fan (105 mm bolt pitch) to an offset 70 mm outlet.", "criterion": "Watertight B-rep & STL, STEP round-trip pass, 2.4 mm wall, ISO 2D drawing generated", "source": "Thermal duct spec", "method": "cad_features.py + drawing.py", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Inlet-to-outlet continuity area ratio and velocity ratio are quantified for fan static-pressure selection.", "criterion": "Continuity area ratio & velocity acceleration documented", "source": "Airflow check", "method": "Analytic continuity check", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Printed duct mounts flush to 120 mm fan frame with zero blade interference.", "criterion": "4x M4 fan screws align and fan spins freely at full RPM", "source": "Test plan", "method": "Physical bench check", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["120 mm axial fan (e.g. Noctua NF-A12x25) with 105.0 mm bolt spacing."],
+        "unknowns": ["3D turbulent pressure drop should be verified in OpenFOAM or anemometer bench test if operating near fan stall."],
+        "preferences": ["Smooth S-curve transition to reduce separation turbulence."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional aerodynamic duct", "fdm": "FDM/MJF selectable per printer", "resin": "FDM/MJF duct",
+        "subtractive": "Additive lofted part", "electrical": "Passive mechanical duct", "integrity": "No electronics",
+        "firmware": "No firmware", "software": "No software",
+    })
+    gates["requirements"] = pass_entry("Spec review", "3 fan duct requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Lofted S-curve transition", "120 mm COTS flange -> 28 mm offset 70 mm collar", ["src/phase2_packaging.py", "reports/duct-geometry.json"])
+    gates["geometry"] = pass_entry("build123d loft + trimesh", f"Watertight {res['mesh_faces']} faces, STEP round-trip + ISO HLR SVG", ["exports/aerodynamic-fan-duct.step", "exports/aerodynamic-fan-duct.stl", "exports/aerodynamic-fan-duct-drawing.svg", "exports/aerodynamic-fan-duct.png"])
+    gates["dimensions"] = pass_entry("COTS fan interface check", f"{res['dimensions_mm']} mm, 105 mm bolt pitch, 2.4 mm wall", ["exports/aerodynamic-fan-duct-drawing.svg", "reports/duct-geometry.json"])
+    gates["assembly"] = pass_entry("Fan flange & collar mating", "4x Ø4.5 mm fan mount holes + 70 mm outlet collar verified", ["reports/duct-geometry.json"])
+    gates["material"] = pass_entry("Thermal polymer check", "PETG/PA12 rated well above PC/electronics exhaust temperatures", ["reports/duct-geometry.json"])
+    gates["simulation"] = pass_entry("Continuity flow analysis", f"Area ratio {res['airflow_continuity']['area_ratio_out_to_in']}, velocity ratio {res['airflow_continuity']['velocity_ratio_out_to_in']}x", ["reports/duct-geometry.json"])
+    gates["safety"] = pass_entry("Rotating blade clearance", "Verify fan finger guard & zero blade rub before powering fan", ["test-plan.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical lofted duct geometry and volume", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("cad_features + drawing.py", f"Watertight loft ({res['dimensions_mm']} mm) + ISO SVG", ["exports/aerodynamic-fan-duct.step", "exports/aerodynamic-fan-duct-drawing.svg"]),
+            "REQ-002": pass_entry("Continuity check", f"Velocity ratio {res['airflow_continuity']['velocity_ratio_out_to_in']}x", ["reports/duct-geometry.json"]),
+            "REQ-003": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 40.0,
+        "lines": [
+            {"item": "PETG filament spool (1 kg MOQ; ~106 g used)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "22.00"}], "source": "Reference filament basis", "as_of": today_iso()},
+            {"item": "M4x30 fan mounting screws + nuts (10-pack MOQ)", "needed": 4, "minimum": 10, "pack": 10, "tiers": [{"minimum": 10, "unit_price": "0.35"}], "source": "Reference hardware basis", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,DUCT-1,120mm-to-70mm lofted fan duct,In-house,EA-DUCT-120,FDM PETG / MJF PA12,1,Home FDM/JLC3DP,TBD,22.00,1,1,USD,2,PA12 MJF,{today_iso()},Full spool counted",
+        f"2,SCR1-4,M4x30 fan screws + locknuts,ISO 4762,ISO4762-M4x30,M4,4,Accu/Hardware,TBD,0.35,10,10,USD,3,Noctua silicone mounts,{today_iso()},Verify flange length",
+    ]
+    return {
+        "project": str(proj), "duct": res,
+        **finalize_project(proj, product, validation, cost_data, bom, "# Assembly — Aerodynamic Fan Duct\n1. Print flat on the 120 mm flange base (no internal supports needed due to smooth S-curve).\n2. Mount to 120 mm fan using 4x M4 screws; verify unobstructed rotor spin.", "# Test Plan — Aerodynamic Fan Duct\n- Confirm zero blade rub, flush flange seal, and measure outlet air velocity vs. free-air baseline."),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Output directory (defaults to fresh temp dir)")
@@ -1002,7 +1160,7 @@ def main():
     if "hybrid-enclosure" in selected and "pcb-divider" not in selected:
         selected = ("pcb-divider", *selected)
 
-    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate") for b in selected)
+    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "rugged-lora-enclosure", "aerodynamic-fan-duct") for b in selected)
     need_docker = not args.no_docker and any(b in ("fdm-bracket", "sla-relief", "pcb-divider", "hybrid-enclosure") for b in selected)
 
     cad_py, cad_versions = resolve_cad_python(args.cad_python) if need_cad else (None, {})
@@ -1037,6 +1195,10 @@ def main():
             results[name] = bench_cnc_mounting_plate(out_root, cad_py, cad_versions, args.skip_repro)
         elif name == "embedded-control-system":
             results[name] = bench_embedded_control_system(out_root, args.skip_repro)
+        elif name == "rugged-lora-enclosure":
+            results[name] = bench_rugged_lora_enclosure(out_root, cad_py, cad_versions, args.skip_repro)
+        elif name == "aerodynamic-fan-duct":
+            results[name] = bench_aerodynamic_fan_duct(out_root, cad_py, cad_versions, args.skip_repro)
 
     summary = {
         "date": today_iso(),

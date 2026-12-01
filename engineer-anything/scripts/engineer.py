@@ -301,6 +301,8 @@ def discover(capability, probe):
             "rank": tool["rank"],
             "local_status": "detected" if executable or local_version else "unobserved",
             "installation": tool["installation"],
+            "download_url": tool.get("download_url") or tool.get("source"),
+            "package_managers": tool.get("package_managers", {}),
         }
         if probe and executable and command:
             try:
@@ -468,6 +470,41 @@ def init(root, domain=None, disciplines=None, physical_deliverable=None):
     }
 
 
+def query_resources(category=None, discipline=None, fmt=None, search=None):
+    data = load(ASSETS / "resources.json")
+    rows = []
+    q = search.lower() if search else None
+    fmt_l = fmt.lower() if fmt else None
+    for r in data["resources"]:
+        if category and r["category"] != category:
+            continue
+        if discipline and discipline not in r["disciplines"]:
+            continue
+        if fmt_l and not any(fmt_l in f.lower() for f in r["formats"]):
+            continue
+        if q:
+            hay = " ".join([r["id"], r["name"], r["best_for"], r["notes"], " ".join(r["formats"])]).lower()
+            if q not in hay:
+                continue
+        rows.append(r)
+    return {"count": len(rows), "resources": rows}
+
+
+def query_producers(process=None, region=None, api_only=False):
+    data = load(ASSETS / "producers.json")
+    rows = []
+    reg_l = region.lower() if region else None
+    for prod in data["producers"]:
+        if process and process not in prod["processes"]:
+            continue
+        if reg_l and not any(reg_l in r.lower() for r in prod["regions"]):
+            continue
+        if api_only and not prod.get("api_url"):
+            continue
+        rows.append(prod)
+    return {"count": len(rows), "producers": rows}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -504,6 +541,17 @@ def main():
 
     commands.add_parser("cost", help="Calculate landed procurement cost").add_argument("data", type=Path)
 
+    res_cmd = commands.add_parser("resources", help="Query curated COTS CAD, EDA, CGI, AI-3D & standards resources")
+    res_cmd.add_argument("--category", help="Filter by category (cots-cad, eda-libraries, cgi-assets, ai-3d-generation, standards-handbooks)")
+    res_cmd.add_argument("--discipline", choices=DISCIPLINES, help="Filter by engineering discipline")
+    res_cmd.add_argument("--format", dest="fmt", help="Filter by file format (e.g. STEP, KiCad, glTF, EXR, PDF)")
+    res_cmd.add_argument("--search", help="Keyword filter across names, formats, and descriptions")
+
+    prod_cmd = commands.add_parser("producers", help="Query manufacturing producers, fab houses, and component distributors")
+    prod_cmd.add_argument("--process", help="Filter by process (pcb, pcba, cnc, laser-cut, sheet-metal, carbon-fiber, 3d-print-sla, 3d-print-sls, components, hardware-fasteners)")
+    prod_cmd.add_argument("--region", help="Filter by region substring (e.g. EU, US, Global)")
+    prod_cmd.add_argument("--api-only", action="store_true", help="Only list producers with documented API endpoints")
+
     args = parser.parse_args()
     try:
         if args.command == "discover":
@@ -533,6 +581,10 @@ def main():
             result = validate(args.root.resolve())
         elif args.command == "cost":
             result = cost(load(args.data))
+        elif args.command == "resources":
+            result = query_resources(args.category, args.discipline, args.fmt, args.search)
+        elif args.command == "producers":
+            result = query_producers(args.process, args.region, args.api_only)
         elif args.command == "manifest":
             result = {"sha256": hash_tree(args.root.resolve(), args.output.resolve())}
             if not result["sha256"]:

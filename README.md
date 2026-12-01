@@ -2,106 +2,79 @@
 
 # EngineerAnything — Universal Modular Engineering Master Skill
 
-A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, active engineering system that enables AI coding agents to autonomously conceive, design, simulate, validate, revise, and manufacture almost any **technical, digital, or physical project** — from 3D CGI/VFX assets (e.g., stealth fighter jets for After Effects) to parametric CAD, FDM/SLA 3D printing, CNC/laser fabrication, electronics & PCBs, embedded firmware, control software & web dashboards, robotics/mechatronics, and complete interdisciplinary products.
+A provider-independent, [Agent Skills](https://agentskills.io/)-compliant, active engineering system that equips AI coding agents with **structured workflows, reusable parametric & drawing modules, machine-queryable tool/library/producer catalogs, download links, APIs, MCP templates, and deterministic verification pipelines** — enabling autonomous execution of technical, digital, and physical projects from initial brief to manufacturing or pipeline release.
 
 ## Documentation
 
-- **[Documentation Hub](docs/README.md)** — Full index of guides, sub-skills, and domain references
-- **[Installation & Client Sync](docs/installation.md)** — Setup for Claude Code, Codex, Antigravity, Cursor, Gemini CLI, T3 Code, Python CAD/CGI venv, Docker, and MCP templates
-- **[System Architecture](docs/architecture.md)** — Master + 10-skill topology, multi-discipline decomposition, Interface Control Documents (ICDs), 22 quality gates, release states, and safety boundaries
-- **[Engineering Workflows](docs/workflows.md)** — End-to-end playbooks across CGI/3D, CAD, FDM/SLA, CNC/laser, PCBs, firmware, control software, simulation, robotics, and hybrid products
-- **[CLI & Utilities Reference](docs/cli-reference.md)** — Commands, schemas, and exit codes for `engineer.py`, `checks.py` (9 auditors), and `benchmarks/run.py`
-- **[Toolchain & Registry Guide](docs/toolchain-guide.md)** — 74-tool capability registry (`tools.json`) and promoting integrations from documented to verified
-- **[Contributing](CONTRIBUTING.md)** — Extending skills, tools, benchmarks, and running tests
+- **[Documentation Hub](docs/README.md)** — Full index of guides, sub-skills, references, and catalogs
+- **[Installation & Client Sync](docs/installation.md)** — Setup for Claude Code, Codex, Antigravity, Cursor, Gemini CLI, T3 Code, CAD/CGI venv, Docker, and MCP templates
+- **[System Architecture](docs/architecture.md)** — 1 master + 10 domain skills topology, ICDs (`interfaces.json`), 22 quality gates, visual self-critique loop, and safety boundaries
+- **[Engineering Workflows](docs/workflows.md)** — End-to-end playbooks across CGI/3D (After Effects/Blender), CAD, rugged packaging, lofted ducts, FDM/SLA, CNC/laser/carbon, PCBs, firmware, control software, simulation, and robotics
+- **[CLI & Utilities Reference](docs/cli-reference.md)** — Full reference for `engineer.py`, `checks.py` (9 auditors), `cad_features.py`, `drawing.py`, `blender_studio.py`, and `benchmarks/run.py`
+- **[Toolchain, Resources & Producers Guide](docs/toolchain-guide.md)** — Machine-queryable catalogs (`tools.json` · 77 tools, `resources.json` · 22 libraries/handbooks, `producers.json` · 15 fabs/suppliers)
+- **[Contributing](CONTRIBUTING.md)** — Extending skills, catalogs, benchmarks, and running tests
 
-## Architecture — 1 Master Skill + 10 Modular Domain Skills
+## Ecosystem & Architecture
 
-One canonical, tool-agnostic implementation with progressive disclosure:
+### 1 Master Orchestrator + 10 Modular Domain Skills
 
 | Skill | Role / Discipline | Entry point |
 | --- | --- | --- |
-| **`engineer-anything`** | **Universal Master Orchestrator** — decomposes any project into active disciplines, manages ICDs, toolchain discovery, costing, 22 quality gates, reproducibility, and SHA-256 releases | [`engineer-anything/SKILL.md`](engineer-anything/SKILL.md) |
+| **`engineer-anything`** | **Universal Master Orchestrator** — multi-discipline decomposition, ICDs, ecosystem discovery (`tools`/`resources`/`producers`), 22 quality gates, visual critique, costing & SHA-256 releases | [`engineer-anything/SKILL.md`](engineer-anything/SKILL.md) |
 | `parametric-cad` | Parametric B-rep CAD, mechanical assemblies, tolerance stack-ups, image-guided reverse engineering | [`parametric-cad/SKILL.md`](parametric-cad/SKILL.md) |
-| `cgi-3d-assets` | High-craft 3D models & CGI/VFX assets (After Effects, Blender, Unreal, Unity, Three.js), UVs, PBR, `.glb`/`.obj`/`.usd` | [`cgi-3d-assets/SKILL.md`](cgi-3d-assets/SKILL.md) |
+| `cgi-3d-assets` | 3D modeling & CGI/VFX assets (After Effects, Blender, Unreal, Unity, Three.js), UVs, PBR, `.glb`/`.obj`/`.usd` | [`cgi-3d-assets/SKILL.md`](cgi-3d-assets/SKILL.md) |
 | `additive-manufacturing` | FDM & SLA/MSLA orientation, pinned slicer profiles, G-code & `.sl1` island/suction-cavity audits | [`additive-manufacturing/SKILL.md`](additive-manufacturing/SKILL.md) |
-| `subtractive-manufacturing` | CNC milling/turning, laser/waterjet cutting, sheet metal, DXF/CAM, GD&T drawings | [`subtractive-manufacturing/SKILL.md`](subtractive-manufacturing/SKILL.md) |
+| `subtractive-manufacturing` | CNC milling/turning, laser/waterjet/carbon cutting, sheet metal, DXF/CAM & ISO drawings | [`subtractive-manufacturing/SKILL.md`](subtractive-manufacturing/SKILL.md) |
 | `pcb-electronics` | Circuit sizing, KiCad/code-EDA schematics & PCB layout, ERC/DRC/netlist, Gerbers/drill/CPL/BOM/STEP | [`pcb-electronics/SKILL.md`](pcb-electronics/SKILL.md) |
-| `embedded-firmware` | Pinned MCU firmware (C/C++/Rust, PlatformIO, ESP-IDF, Zephyr, Pico SDK), host unit tests, simulation, bring-up | [`embedded-firmware/SKILL.md`](embedded-firmware/SKILL.md) |
-| `software-interfaces` | Control software, CLI/desktop/web dashboards, Serial/BLE/MQTT/WebSocket/REST device bridges, contract tests | [`software-interfaces/SKILL.md`](software-interfaces/SKILL.md) |
+| `embedded-firmware` | Pinned MCU firmware (C/C++/Rust, PlatformIO, ESP-IDF, Zephyr, Pico SDK), host unit tests, bring-up | [`embedded-firmware/SKILL.md`](embedded-firmware/SKILL.md) |
+| `software-interfaces` | Control software, CLI/web dashboards, Serial/BLE/MQTT/WebSocket/REST device bridges, contract tests | [`software-interfaces/SKILL.md`](software-interfaces/SKILL.md) |
 | `engineering-simulation` | Structural FEA, thermal networks, CFD, SPICE/EM, closed-loop PID/control simulation & analytic sanity checks | [`engineering-simulation/SKILL.md`](engineering-simulation/SKILL.md) |
-| `robotics-mechatronics` | Actuators, transmissions, kinematics/URDF/MJCF, ROS 2, motion control, E-stop & safety envelopes | [`robotics-mechatronics/SKILL.md`](robotics-mechatronics/SKILL.md) |
-| `systems-industrial-design` | Systems engineering, trade studies, ICD management, FMEA, regulatory scope (CE/FCC/UL/RoHS), ergonomics & CMF | [`systems-industrial-design/SKILL.md`](systems-industrial-design/SKILL.md) |
+| `robotics-mechatronics` | Actuators, transmissions, URDF/SDF/MJCF kinematics, ROS 2, motion control & E-stop safety | [`robotics-mechatronics/SKILL.md`](robotics-mechatronics/SKILL.md) |
+| `systems-industrial-design` | Systems engineering, trade studies, ICDs, FMEA, compliance (CE/FCC/UL/RoHS), ergonomics & CMF | [`systems-industrial-design/SKILL.md`](systems-industrial-design/SKILL.md) |
 
-## Quick installation
+### Curated Machine-Queryable Knowledge & Resource Catalogs
 
-Supports **Claude Code**, **OpenAI Codex**, **Google Antigravity**, **Cursor**, **Gemini CLI**, and **T3 Code** (via its underlying providers).
+- **[`tools.json`](engineer-anything/assets/tools.json) (77 tools):** CLIs, CAD/CGI/EDA/Sim/Firmware apps, libraries, MCP servers, official download URLs, package-manager commands (`brew`/`apt`/`winget`/`uv`/`npm`), verification fixtures, and strict verified-vs-untested status (**8 runtime-verified**).
+- **[`resources.json`](engineer-anything/assets/resources.json) (22 libraries & handbooks):** McMaster-Carr, MISUMI, GrabCAD, TraceParts, Noctua 3D STEPs, Raspberry Pi STEPs, Adafruit CAD Parts, Ruthex/CNC Kitchen heat-set specs, KiCad 3D Packages, SnapMagic, Ultra Librarian, `easyeda2kicad`, Octopart/Nexar, Poly Haven, ambientCG, Kenney, Quaternius, Khronos glTF, Hunyuan3D/TRELLIS, Parker O-Ring Handbook, ISO 2768, MatWeb.
+- **[`producers.json`](engineer-anything/assets/producers.json) (15 producers & distributors):** JLCPCB, PCBWay, Eurocircuits, AISLER, OSH Park, SendCutSend, JLC3DP/JLCNC, Xometry, Fractory, Craftcloud, CNCmadness/Armattan Carbon Fiber, DigiKey, Mouser, LCSC, Accu.
+
+### Reusable Precision Modules (`engineer-anything/scripts/`)
+
+- **`engineer.py`** — `doctor`, `discover`, `resources`, `producers`, `sync`/`install`, `init`, `validate` (22 gates), `cost` (MOQ/pack rounding), `manifest`, `verify`
+- **`checks.py`** — 9 stdlib auditors: `tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit` (`.glb`/`.obj`)
+- **`cad_features.py`** — Reusable `build123d` feature primitives: Ruthex M2–M5 heat-set insert bosses, Parker ORD-5700 O-ring sealing glands, swelled LiPo keepouts, USB-C plug boot & SMA bulkhead cutouts, Noctua 40–140 mm fan flanges, and S-curve lofted aerodynamic ducts
+- **`drawing.py`** — True OCCT Hidden-Line-Removal (`HLR`) **ISO 2D multi-view technical SVG drawing generator** (Top, Front, Right, Isometric + dashed hidden edges, dimension callouts, third-angle symbol & ISO 2768 title block)
+- **`blender_studio.py`** — Headless Blender `bpy` 3-point studio render (PBR / Clay+Wireframe), quad/N-gon/non-manifold/UV topology audit & `.glb`/`.usdc` export
+
+## Quickstart
 
 ```bash
 git clone https://github.com/vctrchappot/engineeringskills.git
 cd engineeringskills
 
-# Preview synchronization of all 11 skills across all supported clients (dry-run by default)
-python3 engineer-anything/scripts/engineer.py sync /path/to/workspace --client all --all-skills
-
-# Apply symlink installation (choose codex, claude, cursor, gemini, antigravity, t3-code, or all)
+# Sync all 11 skills into your agent workspace (Codex, Claude Code, Cursor, Gemini CLI, Antigravity, T3 Code)
 python3 engineer-anything/scripts/engineer.py sync /path/to/workspace --client all --all-skills --apply
 
-# Verify installation and detect drifted copies
-python3 engineer-anything/scripts/engineer.py sync /path/to/workspace --client all --all-skills --check
-```
-
-## Quickstart CLI
-
-```bash
-# 1. Inspect host capabilities across all disciplines
+# Query tools, download links, COTS STEP/EDA/CGI libraries, and manufacturing producers
 python3 engineer-anything/scripts/engineer.py doctor
-python3 engineer-anything/scripts/engineer.py discover --capability gltf --probe
+python3 engineer-anything/scripts/engineer.py resources --category cots-cad
+python3 engineer-anything/scripts/engineer.py producers --process pcb --region EU
 
-# 2. Scaffold any single- or multi-discipline project
-python3 engineer-anything/scripts/engineer.py init ./fighter-jet --disciplines cgi-3d-assets --digital-only
-python3 engineer-anything/scripts/engineer.py init ./smart-device --domain full-product
+# Generate an ISO 2D multi-view vector SVG drawing from any STEP model
+/tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/drawing.py part.step drawing.svg --title "Bracket"
 
-# 3. Run pure-stdlib deterministic engineering auditors
-python3 engineer-anything/scripts/checks.py asset-audit ./fighter-jet/exports/fighter-jet.glb --max-triangles 25000
-python3 engineer-anything/scripts/checks.py structural ./bracket/reports/structural-spec.json
-python3 engineer-anything/scripts/checks.py thermal ./ctrl/reports/thermal-spec.json
-python3 engineer-anything/scripts/checks.py control-sim ./ctrl/reports/control-sim-spec.json
-python3 engineer-anything/scripts/checks.py tolerance ./device/reports/tolerance-spec.json
-python3 engineer-anything/scripts/checks.py circuit ./pcb/reports/circuit-spec.json
-python3 engineer-anything/scripts/checks.py kicad-audit --erc erc.json --drc drc.json --netlist net.xml
-python3 engineer-anything/scripts/checks.py gcode-audit ./part.gcode
-python3 engineer-anything/scripts/checks.py sla-audit ./part.sl1
-
-# 4. Compute landed MOQ costs, validate all 22 gates, and seal SHA-256 release manifests
-python3 engineer-anything/scripts/engineer.py cost ./device/cost.json
-python3 engineer-anything/scripts/engineer.py validate ./device
-python3 engineer-anything/scripts/engineer.py manifest ./device --output ./device/manifest.json
-python3 engineer-anything/scripts/engineer.py verify ./device ./device/manifest.json
-```
-
-## Verified end-to-end benchmarks (8 / 8 passing)
-
-All 8 reference projects live in [`engineer-anything/benchmarks/`](engineer-anything/benchmarks/README.md):
-
-1. **`fdm-bracket`** — Parametric PETG cable spacer (`build123d` + `trimesh` + `PrusaSlicer` `.gcode` + `gcode-audit`)
-2. **`sla-relief`** — Stepped solid resin relief key (`build123d` + `PrusaSlicer` `.sl1` + `sla-audit` verifying 0 islands & 0 suction cavities)
-3. **`image-plate`** — Calibrated orthographic image-to-CAD reconstruction (`0.0 px` max overlay residual)
-4. **`pcb-divider`** — 10k/10k 2-layer PCB (`KiCad` `pcbnew` + `kicad-cli` 0 ERC/0 DRC/9 Gerbers + `checks.py circuit`)
-5. **`hybrid-enclosure`** — Parametric PETG enclosure around actual KiCad `divider.step` (`0.0 mm³` collisions + `checks.py tolerance`)
-6. **`cgi-fighter-jet`** — 5th-gen stealth fighter jet for After Effects (`pygltflib` `.glb` + `.obj`/`.mtl`, 15 nodes, 5 PBR materials, UVs/normals + `checks.py asset-audit`)
-7. **`cnc-mounting-plate`** — 6061-T6 aluminum bracket (`ezdxf` R2010 `mm` DXF + `STEP` + `checks.py structural` `SF = 4.42`)
-8. **`embedded-control-system`** — C11 PID thermal controller (`clang -Werror`, 3/3 native host tests) + Node.js JSON telemetry ICD contract tests + `checks.py control-sim` & `thermal`
-
-```bash
-# Run all 8 benchmarks (including clean-rebuild reproducibility)
+# Run all 10 end-to-end benchmarks and the automated test suite
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
-
-# Run the full automated unittest suite
 python3 -m unittest discover -s engineer-anything/tests -v
 ```
 
-## Safety and authorization boundaries
+## Verified end-to-end benchmarks (10 / 10 passing)
 
-- Never fabricate dimensions, component specs, simulation results, stock, vendor quotes, or physical test observations.
-- Passing ERC, DRC, or a visual render does not prove physical functionality.
+See [`engineer-anything/benchmarks/README.md`](engineer-anything/benchmarks/README.md):
+
+1. `fdm-bracket` · 2. `sla-relief` · 3. `image-plate` · 4. `pcb-divider` · 5. `hybrid-enclosure` · 6. `cgi-fighter-jet` (After Effects `.glb`/`.obj`) · 7. `cnc-mounting-plate` (`DXF` + `STEP` + structural SF) · 8. `embedded-control-system` (C11 `clang` + Node.js ICD + thermal/PID sim) · 9. **`rugged-lora-enclosure`** (heat-set inserts, Parker O-ring groove, swelled LiPo keepout, SMA/USB-C + ISO 2D SVG drawing) · 10. **`aerodynamic-fan-duct`** (120 mm Noctua flange → offset 70 mm S-curve lofted duct + ISO 2D SVG drawing)
+
+## Safety & authorization boundaries
+
+- Never fabricate dimensions, specs, simulation data, stock, vendor quotes, or bench measurements.
 - Explicit user authorization is required before purchases, fabrication orders, private design uploads, machine/printer operation, or hardware flashing.

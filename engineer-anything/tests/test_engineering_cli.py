@@ -160,5 +160,28 @@ class EngineerCliTests(unittest.TestCase):
             )
 
 
+    def test_resources_producers_and_blender_probe(self):
+        cad_res = run_eng("resources", "--category", "cots-cad")
+        self.assertGreaterEqual(cad_res["count"], 5)
+        self.assertIn("mcmaster-carr", {r["id"] for r in cad_res["resources"]})
+
+        noctua = run_eng("resources", "--search", "noctua")
+        self.assertEqual(noctua["count"], 1)
+
+        eu_pcb = run_eng("producers", "--process", "pcb", "--region", "EU")
+        self.assertGreaterEqual(eu_pcb["count"], 2)
+
+        api_prods = run_eng("producers", "--api-only")
+        self.assertGreaterEqual(api_prods["count"], 3)
+
+        bproc = subprocess.run(
+            [sys.executable, str(SKILL_DIR / "scripts" / "blender_studio.py"), "--check-install"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+        )
+        binfo = json.loads(bproc.stdout)
+        self.assertIn("blender_installed", binfo)
+        self.assertTrue(binfo["download_url"].startswith("https://"))
+
+
 if __name__ == "__main__":
     unittest.main()

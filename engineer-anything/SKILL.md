@@ -34,17 +34,21 @@ Act as a universal, interdisciplinary engineering system that closes the gap bet
 - Maintain one authoritative Interface Control Document (`interfaces.json`) linking coordinate frames, units, mechanical datums, electrical rails/buses, firmware-software protocols, and 3D scene scale/axes across disciplines.
 - Resolve reversible engineering decisions autonomously; ask the user only for missing critical dimensions, conflicting mandatory limits, or unresolvable safety/authorization decisions.
 
-## 3. Discover & Select Toolchain
+## 3. Discover Toolchain, Libraries & Producers
 
-- Consult [toolchain](references/toolchain.md) and optional [MCP templates](assets/mcp/README.md).
-- Run `python3 scripts/engineer.py doctor` and `python3 scripts/engineer.py discover --capability CAP --probe`.
-- Prefer deterministic native engines (`build123d`, `FreeCAD`, `Blender`, `KiCad`, `PrusaSlicer`, `CalculiX`, `ngspice`, `clang`/`PlatformIO`, `Node.js`) over ad-hoc text edits. Pin tool versions, libraries, and profiles; distinguish verified capabilities from untested integrations.
+- Consult [toolchain](references/toolchain.md), [resources & producers](references/resources-ecosystem.md), and optional [MCP templates](assets/mcp/README.md).
+- Query dynamically without guessing URLs or COTS specs:
+  - `python3 scripts/engineer.py doctor` & `discover --capability CAP --probe` (tools, download links, package managers)
+  - `python3 scripts/engineer.py resources --category cots-cad|eda-libraries|cgi-assets|standards-handbooks`
+  - `python3 scripts/engineer.py producers --process pcb|cnc|carbon-fiber|3d-print-sla --region EU|US`
+- Prefer deterministic native engines (`build123d`, `FreeCAD`, `Blender`, `KiCad`, `PrusaSlicer`, `CalculiX`, `ngspice`, `clang`/`PlatformIO`, `Node.js`) over ad-hoc text edits. Pin versions, libraries, and profiles.
 
 ## 4. Engineer, Simulate & Verify Iteratively
 
 - Compare feasible architectures against mandatory criteria, performance, manufacturability, and landed cost.
-- Generate complete editable sources, visual inspection renders, and deterministic verification outputs using `scripts/checks.py` (`tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit`) plus native linters, compilers, and solvers.
-- Never fabricate specs, dimensions, simulation results, stock, quotes, or test measurements. Passing ERC, DRC, or a clean render does not establish physical functionality. Iterate until every failing gate is resolved.
+- Build on reusable verified primitives: [`scripts/cad_features.py`](scripts/cad_features.py) (heat-set inserts, O-ring glands, wire channels, COTS keepouts, lofted ducts, [packaging DFM](references/packaging-dfm.md)), [`scripts/drawing.py`](scripts/drawing.py) (OCCT HLR ISO 2D multi-view SVG drawings), and [`scripts/blender_studio.py`](scripts/blender_studio.py) (headless studio PBR/clay+wireframe renders & topology audits).
+- Execute a closed [visual self-critique loop](references/visual-critique.md) (`Build → Multi-View Render → Critique → Patch`) alongside deterministic audits in `scripts/checks.py` (`tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit`).
+- Never fabricate specs, dimensions, simulation results, stock, quotes, or test measurements. Passing ERC, DRC, or a clean render does not establish physical functionality. Iterate until every defect and failing gate is resolved.
 
 ## 5. Cost, Gate & Release
 

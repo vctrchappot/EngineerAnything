@@ -44,7 +44,11 @@
         }
       ],
       "source_status": "verified",
-      "distribution": "build123d"
+      "distribution": "build123d",
+      "download_url": "https://pypi.org/project/build123d/",
+      "package_managers": {
+        "uv": "uv pip install build123d==0.13.0"
+      }
     },
     {
       "id": "freecad",
@@ -80,7 +84,12 @@
       ],
       "rank": 2,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://www.freecad.org/downloads.php",
+      "package_managers": {
+        "brew": "brew install --cask freecad",
+        "winget": "winget install FreeCAD.FreeCAD"
+      }
     },
     {
       "id": "prusaslicer",
@@ -125,7 +134,12 @@
           ]
         }
       ],
-      "source_status": "verified"
+      "source_status": "verified",
+      "download_url": "https://github.com/prusa3d/PrusaSlicer/releases",
+      "package_managers": {
+        "brew": "brew install --cask prusaslicer",
+        "apt": "apt-get install prusa-slicer"
+      }
     },
     {
       "id": "kicad",
@@ -181,7 +195,13 @@
       "source_status": "verified",
       "paths": [
         "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
-      ]
+      ],
+      "download_url": "https://www.kicad.org/download/",
+      "package_managers": {
+        "brew": "brew install --cask kicad",
+        "apt": "apt-get install kicad",
+        "winget": "winget install KiCad.KiCad"
+      }
     },
     {
       "id": "trimesh",
@@ -224,7 +244,11 @@
         }
       ],
       "source_status": "verified",
-      "distribution": "trimesh"
+      "distribution": "trimesh",
+      "download_url": "https://pypi.org/project/trimesh/",
+      "package_managers": {
+        "uv": "uv pip install trimesh==5.2.2"
+      }
     },
     {
       "id": "orcaslicer",
@@ -257,7 +281,11 @@
       ],
       "rank": 6,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/SoftFever/OrcaSlicer/releases",
+      "package_managers": {
+        "brew": "brew install --cask orcaslicer"
+      }
     },
     {
       "id": "bambu-studio",
@@ -293,7 +321,11 @@
       "source_status": "documented; function untested",
       "paths": [
         "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
-      ]
+      ],
+      "download_url": "https://bambulab.com/en/download/studio",
+      "package_managers": {
+        "brew": "brew install --cask bambu-studio"
+      }
     },
     {
       "id": "uvtools",
@@ -326,7 +358,9 @@
       ],
       "rank": 8,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/sn4k3/UVtools/releases",
+      "package_managers": {}
     },
     {
       "id": "blender",
@@ -360,7 +394,12 @@
       ],
       "rank": 9,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://www.blender.org/download/",
+      "package_managers": {
+        "brew": "brew install --cask blender",
+        "winget": "winget install BlenderFoundation.Blender"
+      }
     },
     {
       "id": "opencascade",
@@ -394,7 +433,9 @@
       ],
       "rank": 10,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/Open-Cascade-SAS/OCCT",
+      "package_managers": {}
     },
     {
       "id": "gmsh",
@@ -428,7 +469,13 @@
       ],
       "rank": 11,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://gmsh.info/#Download",
+      "package_managers": {
+        "brew": "brew install gmsh",
+        "apt": "apt-get install gmsh",
+        "uv": "uv pip install gmsh"
+      }
     },
     {
       "id": "calculix",
@@ -461,7 +508,12 @@
       "rank": 12,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "L; other builds vary"
+      "platform_notes": "L; other builds vary",
+      "download_url": "http://www.calculix.de/",
+      "package_managers": {
+        "brew": "brew install calculix-ccx",
+        "apt": "apt-get install calculix-ccx"
+      }
     },
     {
       "id": "build123d-mcp",
@@ -490,7 +542,9 @@
       ],
       "rank": 13,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/pzfreo/build123d-mcp",
+      "package_managers": {}
     },
     {
       "id": "freecad-mcp",
@@ -521,7 +575,9 @@
       "rank": 14,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW subject to FreeCAD"
+      "platform_notes": "LMW subject to FreeCAD",
+      "download_url": "https://github.com/neka-nat/freecad-mcp",
+      "package_managers": {}
     },
     {
       "id": "agentcad",
@@ -556,7 +612,9 @@
       ],
       "rank": 15,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/jdilla1277/agentcad",
+      "package_managers": {}
     },
     {
       "id": "zoo",
@@ -595,7 +653,9 @@
       "rank": 16,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW and hosted"
+      "platform_notes": "LMW and hosted",
+      "download_url": "https://zoo.dev/docs/",
+      "package_managers": {}
     },
     {
       "id": "img2cad",
@@ -626,7 +686,9 @@
       ],
       "rank": 17,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/qq456cvb/Img2CAD",
+      "package_managers": {}
     },
     {
       "id": "blender-mcp",
@@ -658,7 +720,9 @@
       "rank": 18,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW subject to Blender"
+      "platform_notes": "LMW subject to Blender",
+      "download_url": "https://github.com/ahujasid/blender-mcp",
+      "package_managers": {}
     },
     {
       "id": "lychee",
@@ -688,7 +752,9 @@
       "rank": 19,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW per release"
+      "platform_notes": "LMW per release",
+      "download_url": "https://lychee.co/",
+      "package_managers": {}
     },
     {
       "id": "chitubox",
@@ -718,7 +784,9 @@
       "rank": 20,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW per release"
+      "platform_notes": "LMW per release",
+      "download_url": "https://www.chitubox.com/",
+      "package_managers": {}
     },
     {
       "id": "moonraker",
@@ -745,7 +813,9 @@
       ],
       "rank": 21,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://moonraker.readthedocs.io/",
+      "package_managers": {}
     },
     {
       "id": "octoprint",
@@ -775,7 +845,9 @@
       "rank": 22,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW with supported Python and device"
+      "platform_notes": "LMW with supported Python and device",
+      "download_url": "https://docs.octoprint.org/",
+      "package_managers": {}
     },
     {
       "id": "prusa-link",
@@ -802,7 +874,9 @@
       ],
       "rank": 23,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://help.prusa3d.com/category/prusalink_237",
+      "package_managers": {}
     },
     {
       "id": "bambu-printer",
@@ -828,7 +902,9 @@
       ],
       "rank": 24,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://wiki.bambulab.com/en/software/authorization-control",
+      "package_managers": {}
     },
     {
       "id": "kicad-mcp-pro",
@@ -859,7 +935,9 @@
       ],
       "rank": 25,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/oaslananka/kicad-mcp-pro",
+      "package_managers": {}
     },
     {
       "id": "konnect",
@@ -890,7 +968,9 @@
       ],
       "rank": 26,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/Orchis-ai-LLC/Konnect-EDA",
+      "package_managers": {}
     },
     {
       "id": "atopile",
@@ -925,7 +1005,9 @@
       "rank": 27,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW subject to wheels"
+      "platform_notes": "LMW subject to wheels",
+      "download_url": "https://github.com/atopile/atopile",
+      "package_managers": {}
     },
     {
       "id": "tscircuit",
@@ -961,7 +1043,9 @@
       "rank": 28,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW subject to Node runtime"
+      "platform_notes": "LMW subject to Node runtime",
+      "download_url": "https://github.com/tscircuit/tscircuit",
+      "package_managers": {}
     },
     {
       "id": "kicad-happy",
@@ -991,7 +1075,9 @@
       ],
       "rank": 29,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/aklofas/kicad-happy",
+      "package_managers": {}
     },
     {
       "id": "hardware-kit",
@@ -1017,7 +1103,9 @@
       ],
       "rank": 30,
       "validated": [],
-      "source_status": "unresolved identity"
+      "source_status": "unresolved identity",
+      "download_url": null,
+      "package_managers": {}
     },
     {
       "id": "kibot",
@@ -1051,7 +1139,9 @@
       "rank": 31,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "Linux first; container elsewhere"
+      "platform_notes": "Linux first; container elsewhere",
+      "download_url": "https://github.com/INTI-CMNB/KiBot",
+      "package_managers": {}
     },
     {
       "id": "ngspice",
@@ -1083,7 +1173,12 @@
       ],
       "rank": 32,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://sourceforge.net/projects/ngspice/files/",
+      "package_managers": {
+        "brew": "brew install ngspice",
+        "apt": "apt-get install ngspice"
+      }
     },
     {
       "id": "openems",
@@ -1118,7 +1213,9 @@
       "rank": 33,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW via supported installation paths"
+      "platform_notes": "LMW via supported installation paths",
+      "download_url": "https://docs.openems.de/",
+      "package_managers": {}
     },
     {
       "id": "freerouting",
@@ -1149,7 +1246,9 @@
       "rank": 34,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW with matching bundled JVM or Java"
+      "platform_notes": "LMW with matching bundled JVM or Java",
+      "download_url": "https://github.com/freerouting/freerouting",
+      "package_managers": {}
     },
     {
       "id": "platformio",
@@ -1183,7 +1282,11 @@
       ],
       "rank": 35,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://platformio.org/install/cli",
+      "package_managers": {
+        "uv": "uv tool install platformio"
+      }
     },
     {
       "id": "esp-idf",
@@ -1217,7 +1320,9 @@
       ],
       "rank": 36,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/",
+      "package_managers": {}
     },
     {
       "id": "zephyr",
@@ -1252,7 +1357,11 @@
       "rank": 37,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW according to SDK/target"
+      "platform_notes": "LMW according to SDK/target",
+      "download_url": "https://docs.zephyrproject.org/latest/develop/getting_started/index.html",
+      "package_managers": {
+        "uv": "uv tool install west"
+      }
     },
     {
       "id": "wokwi",
@@ -1283,7 +1392,9 @@
       ],
       "rank": 38,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://docs.wokwi.com/",
+      "package_managers": {}
     },
     {
       "id": "renode",
@@ -1315,7 +1426,11 @@
       ],
       "rank": 39,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/renode/renode/releases",
+      "package_managers": {
+        "brew": "brew install --cask renode"
+      }
     },
     {
       "id": "pico-sdk",
@@ -1349,7 +1464,9 @@
       "rank": 40,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW with supported Arm/RISC-V tools"
+      "platform_notes": "LMW with supported Arm/RISC-V tools",
+      "download_url": "https://github.com/raspberrypi/pico-sdk",
+      "package_managers": {}
     },
     {
       "id": "stm32cube",
@@ -1381,7 +1498,9 @@
       "rank": 41,
       "validated": [],
       "source_status": "documented; function untested",
-      "platform_notes": "LMW subject to target and IDE"
+      "platform_notes": "LMW subject to target and IDE",
+      "download_url": "https://www.st.com/en/embedded-software/stm32cube-mcu-mpu-packages.html",
+      "package_managers": {}
     },
     {
       "id": "jlcpcb",
@@ -1410,7 +1529,9 @@
       ],
       "rank": 42,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://jlcpcb.com/help/article/jlcpcb-online-api-available-now",
+      "package_managers": {}
     },
     {
       "id": "lcsc",
@@ -1437,7 +1558,9 @@
       ],
       "rank": 43,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://www.lcsc.com/",
+      "package_managers": {}
     },
     {
       "id": "digikey",
@@ -1465,7 +1588,9 @@
       ],
       "rank": 44,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://developer.digikey.com/",
+      "package_managers": {}
     },
     {
       "id": "mouser",
@@ -1493,7 +1618,9 @@
       ],
       "rank": 45,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://www.mouser.com/api-hub/",
+      "package_managers": {}
     },
     {
       "id": "pcbway",
@@ -1522,7 +1649,9 @@
       ],
       "rank": 46,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://www.pcbway.com/",
+      "package_managers": {}
     },
     {
       "id": "jlc3dp",
@@ -1550,7 +1679,9 @@
       ],
       "rank": 47,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://jlc3dp.com/",
+      "package_managers": {}
     },
     {
       "id": "cadquery",
@@ -1581,7 +1712,11 @@
       "rank": 48,
       "validated": [],
       "source_status": "documented; function untested",
-      "distribution": "cadquery"
+      "distribution": "cadquery",
+      "download_url": "https://pypi.org/project/cadquery/",
+      "package_managers": {
+        "uv": "uv pip install cadquery"
+      }
     },
     {
       "id": "openscad",
@@ -1615,7 +1750,12 @@
       ],
       "rank": 49,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://openscad.org/downloads.html",
+      "package_managers": {
+        "brew": "brew install --cask openscad",
+        "apt": "apt-get install openscad"
+      }
     },
     {
       "id": "kicad-mcp-server",
@@ -1646,7 +1786,9 @@
       ],
       "rank": 50,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/mixelpixx/KiCAD-MCP-Server",
+      "package_managers": {}
     },
     {
       "id": "kikit",
@@ -1681,7 +1823,9 @@
       ],
       "rank": 51,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/yaqwsx/KiKit",
+      "package_managers": {}
     },
     {
       "id": "probe-rs",
@@ -1715,7 +1859,9 @@
       ],
       "rank": 52,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/probe-rs/probe-rs",
+      "package_managers": {}
     },
     {
       "id": "pygltflib",
@@ -1761,7 +1907,11 @@
           ]
         }
       ],
-      "source_status": "verified"
+      "source_status": "verified",
+      "download_url": "https://pypi.org/project/pygltflib/",
+      "package_managers": {
+        "uv": "uv pip install pygltflib==1.16.5"
+      }
     },
     {
       "id": "openusd",
@@ -1798,7 +1948,11 @@
       ],
       "rank": 54,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://pypi.org/project/usd-core/",
+      "package_managers": {
+        "uv": "uv pip install usd-core"
+      }
     },
     {
       "id": "gltf-transform",
@@ -1833,7 +1987,11 @@
       ],
       "rank": 55,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://www.npmjs.com/package/@gltf-transform/cli",
+      "package_managers": {
+        "npm": "npm install -g @gltf-transform/cli"
+      }
     },
     {
       "id": "ffmpeg",
@@ -1866,7 +2024,12 @@
       ],
       "rank": 56,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://ffmpeg.org/download.html",
+      "package_managers": {
+        "brew": "brew install ffmpeg",
+        "apt": "apt-get install ffmpeg"
+      }
     },
     {
       "id": "threejs",
@@ -1898,7 +2061,9 @@
       ],
       "rank": 57,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/mrdoob/three.js",
+      "package_managers": {}
     },
     {
       "id": "ezdxf",
@@ -1943,7 +2108,11 @@
           ]
         }
       ],
-      "source_status": "verified"
+      "source_status": "verified",
+      "download_url": "https://pypi.org/project/ezdxf/",
+      "package_managers": {
+        "uv": "uv pip install ezdxf==1.4.5"
+      }
     },
     {
       "id": "freecad-cam",
@@ -1978,7 +2147,9 @@
       ],
       "rank": 59,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/FreeCAD/FreeCAD",
+      "package_managers": {}
     },
     {
       "id": "sendcutsend",
@@ -2006,7 +2177,9 @@
       ],
       "rank": 60,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://sendcutsend.com/",
+      "package_managers": {}
     },
     {
       "id": "scipy",
@@ -2037,7 +2210,11 @@
       ],
       "rank": 61,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://pypi.org/project/scipy/",
+      "package_managers": {
+        "uv": "uv pip install scipy"
+      }
     },
     {
       "id": "sympy",
@@ -2068,7 +2245,9 @@
       ],
       "rank": 62,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/sympy/sympy",
+      "package_managers": {}
     },
     {
       "id": "elmer-fem",
@@ -2103,7 +2282,9 @@
       ],
       "rank": 63,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/ElmerCSC/elmerfem/releases",
+      "package_managers": {}
     },
     {
       "id": "openfoam",
@@ -2138,7 +2319,11 @@
       ],
       "rank": 64,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://www.openfoam.com/download",
+      "package_managers": {
+        "docker": "docker pull opencfd/openfoam-default"
+      }
     },
     {
       "id": "openmodelica",
@@ -2173,7 +2358,9 @@
       ],
       "rank": 65,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/OpenModelica/OpenModelica",
+      "package_managers": {}
     },
     {
       "id": "mujoco",
@@ -2207,7 +2394,11 @@
       ],
       "rank": 66,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/google-deepmind/mujoco/releases",
+      "package_managers": {
+        "uv": "uv pip install mujoco"
+      }
     },
     {
       "id": "pybullet",
@@ -2240,7 +2431,9 @@
       ],
       "rank": 67,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/bulletphysics/bullet3",
+      "package_managers": {}
     },
     {
       "id": "ros2",
@@ -2277,7 +2470,9 @@
       ],
       "rank": 68,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://docs.ros.org/en/jazzy/Installation.html",
+      "package_managers": {}
     },
     {
       "id": "gazebo",
@@ -2315,7 +2510,9 @@
       ],
       "rank": 69,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/gazebosim/gz-sim",
+      "package_managers": {}
     },
     {
       "id": "clang",
@@ -2360,7 +2557,12 @@
           ]
         }
       ],
-      "source_status": "verified"
+      "source_status": "verified",
+      "download_url": "https://releases.llvm.org/",
+      "package_managers": {
+        "brew": "xcode-select --install",
+        "apt": "apt-get install clang"
+      }
     },
     {
       "id": "nodejs",
@@ -2407,7 +2609,12 @@
           ]
         }
       ],
-      "source_status": "verified"
+      "source_status": "verified",
+      "download_url": "https://nodejs.org/en/download",
+      "package_managers": {
+        "brew": "brew install node",
+        "winget": "winget install OpenJS.NodeJS.LTS"
+      }
     },
     {
       "id": "rust-cargo",
@@ -2442,7 +2649,9 @@
       ],
       "rank": 72,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://rustup.rs/",
+      "package_managers": {}
     },
     {
       "id": "fastapi",
@@ -2476,7 +2685,9 @@
       ],
       "rank": 73,
       "validated": [],
-      "source_status": "documented; function untested"
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/fastapi/fastapi",
+      "package_managers": {}
     },
     {
       "id": "playwright",
@@ -2510,6 +2721,112 @@
         "nodejs"
       ],
       "rank": 74,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "download_url": "https://github.com/microsoft/playwright",
+      "package_managers": {}
+    },
+    {
+      "id": "easyeda2kicad",
+      "capabilities": [
+        "eda-library",
+        "pcb",
+        "schematic"
+      ],
+      "source": "https://github.com/uPesy/easyeda2kicad.py",
+      "docs": "https://github.com/uPesy/easyeda2kicad.py",
+      "download_url": "https://pypi.org/project/easyeda2kicad/",
+      "package_managers": {
+        "uv": "uv pip install easyeda2kicad"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install easyeda2kicad",
+      "interfaces": [
+        "CLI",
+        "Python"
+      ],
+      "probe": [
+        "easyeda2kicad",
+        "--help"
+      ],
+      "verification": "easyeda2kicad --full --lcsc_id=C2040 --output /tmp/test_lib && audit footprint against datasheet",
+      "dependencies": "Python 3.10+ and network access to LCSC/EasyEDA endpoints",
+      "limitations": "Always audit converted pad dimensions, silkscreen, and 3D model orientation manually",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 75,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "quadriflow",
+      "capabilities": [
+        "retopo",
+        "cgi",
+        "mesh-check"
+      ],
+      "source": "https://github.com/hjwdzh/QuadriFlow",
+      "docs": "https://github.com/hjwdzh/QuadriFlow",
+      "download_url": "https://github.com/hjwdzh/QuadriFlow",
+      "package_managers": {
+        "blender": "Built into Blender Remesh -> QuadriFlow"
+      },
+      "license": "BSD-3-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Bundled inside Blender (Object Data -> Remesh -> Quad) or build from source",
+      "interfaces": [
+        "CLI",
+        "Blender UI/bpy"
+      ],
+      "probe": null,
+      "verification": "Remesh dense triangulated sculpt to target quad count and verify manifoldness & silhouette",
+      "dependencies": "Watertight manifold input mesh",
+      "limitations": "Sharp mechanical creases require bevel/edge-split or sharp-preservation flags",
+      "fallback": [
+        "blender"
+      ],
+      "rank": 76,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "hunyuan3d",
+      "capabilities": [
+        "ai-3d",
+        "cgi"
+      ],
+      "source": "https://github.com/Tencent/Hunyuan3D-2",
+      "docs": "https://github.com/Tencent/Hunyuan3D-2",
+      "download_url": "https://huggingface.co/tencent/Hunyuan3D-2",
+      "package_managers": {},
+      "license": "Tencent Hunyuan3D Open-Source License (verify commercial terms)",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "installation": "Install pinned upstream checkout + Hugging Face model weights on CUDA GPU",
+      "interfaces": [
+        "Python",
+        "Gradio/API"
+      ],
+      "probe": null,
+      "verification": "Generate base mesh from concept art, then retopologize, unwrap UVs, and bake PBR maps in Blender",
+      "dependencies": "PyTorch + CUDA GPU (>= 12 GB VRAM recommended)",
+      "limitations": "Produces raw triangulated base mesh only; never skip quad-retopo & visual/topology audit",
+      "fallback": [
+        "blender"
+      ],
+      "rank": 77,
       "validated": [],
       "source_status": "documented; function untested"
     }

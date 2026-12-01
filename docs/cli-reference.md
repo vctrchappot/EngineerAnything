@@ -24,6 +24,15 @@ python3 engineer-anything/scripts/engineer.py discover [--capability CAP] [--pro
 
 Queries [`assets/tools.json`](../engineer-anything/assets/tools.json) by capability (`cad`, `gltf`, `cgi`, `dxf`, `slice`, `pcb`, `erc`, `drc`, `c-compiler`, `javascript`, `simulation`, `robotics`, `mcp`, `quote`, ...).
 
+### `resources` and `producers`
+
+Query curated COTS CAD/EDA/CGI/AI-3D/standards libraries and manufacturing producers/distributors directly without cluttering agent context:
+
+```bash
+python3 engineer-anything/scripts/engineer.py resources [--category cots-cad|eda-libraries|cgi-assets|ai-3d-generation|standards-handbooks] [--discipline ...] [--format STEP|KiCad|glTF] [--search keyword]
+python3 engineer-anything/scripts/engineer.py producers [--process pcb|pcba|cnc|laser-cut|sheet-metal|carbon-fiber|3d-print-sla|components|hardware-fasteners] [--region EU|US|Global] [--api-only]
+```
+
 ### `install` / `sync`
 
 ```bash
