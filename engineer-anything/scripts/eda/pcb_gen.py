@@ -34,6 +34,7 @@ from pathlib import Path
 import pcbnew as pcb
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pcb_text  # noqa: E402
 from sexpr import child, children, parse, unq  # noqa: E402
 
 FP_DIR = Path(os.environ.get("KICAD9_FOOTPRINT_DIR", "/usr/share/kicad/footprints"))
@@ -252,6 +253,7 @@ def build(netlist_path, layout_path, out_pcb):
 
     Path(out_pcb).parent.mkdir(parents=True, exist_ok=True)
     pcb.SaveBoard(str(out_pcb), board)
+    pcb_text.canonicalize(out_pcb)  # deterministic item order + KIIDs -> deterministic DSN
     return report
 
 
