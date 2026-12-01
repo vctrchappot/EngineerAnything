@@ -1,6 +1,12 @@
-# Toolchain and Capability Registry Guide
+# Toolchain, Resources and Producers Guide
 
-The canonical tool registry lives in [`engineer-anything/assets/tools.json`](../engineer-anything/assets/tools.json) and currently catalogs **74 tools** across all 10 engineering disciplines.
+**EngineerAnything** ships three machine-queryable JSON catalogs under `engineer-anything/assets/`:
+
+- [`tools.json`](../engineer-anything/assets/tools.json) — **77 tools**, CLIs, libraries, MCP servers, official download portals (`download_url`), package-manager install commands (`package_managers`), verification fixtures, and strict runtime verification status.
+- [`resources.json`](../engineer-anything/assets/resources.json) — **22 curated libraries & handbooks** (McMaster-Carr, MISUMI, GrabCAD, TraceParts, Noctua 3D, Raspberry Pi STEPs, Adafruit CAD Parts, Ruthex/CNC Kitchen, KiCad 3D Packages, SnapMagic, Ultra Librarian, `easyeda2kicad`, Octopart/Nexar, Poly Haven, ambientCG, Kenney, Quaternius, Khronos glTF, Hunyuan3D/TRELLIS, Parker O-Ring Handbook, ISO 2768, MatWeb).
+- [`producers.json`](../engineer-anything/assets/producers.json) — **15 manufacturing producers & distributors** (JLCPCB, PCBWay, Eurocircuits, AISLER, OSH Park, SendCutSend, JLC3DP/JLCNC, Xometry, Fractory, Craftcloud, CNCmadness/Armattan Carbon Fiber, DigiKey, Mouser, LCSC, Accu) with accepted formats, regions, MOQs, capabilities, and API links.
+
+Query them on demand via `engineer.py discover`, `engineer.py resources`, and `engineer.py producers`.
 
 ## Verified vs. documented discipline
 

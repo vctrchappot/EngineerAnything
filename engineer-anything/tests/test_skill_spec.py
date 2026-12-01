@@ -128,5 +128,30 @@ class SkillSpecTests(unittest.TestCase):
             self.assertIn("[mcp_servers.", content)
 
 
+    def test_resources_and_producers_catalogs(self):
+        res = json.loads((SKILL_DIR / "assets" / "resources.json").read_text(encoding="utf-8"))
+        self.assertEqual(res["schema_version"], 1)
+        items = res["resources"]
+        self.assertGreaterEqual(len(items), 20)
+        ids = [r["id"] for r in items]
+        self.assertEqual(len(ids), len(set(ids)), "Duplicate resource IDs")
+        for r in items:
+            for field in ("name", "category", "url", "download_url", "license", "best_for"):
+                self.assertTrue(r.get(field), f"Resource {r['id']} missing {field}")
+            self.assertTrue(r["url"].startswith("https://"), f"Resource {r['id']} url must be https")
+            self.assertTrue(r["formats"], f"Resource {r['id']} missing formats")
+
+        prod = json.loads((SKILL_DIR / "assets" / "producers.json").read_text(encoding="utf-8"))
+        self.assertEqual(prod["schema_version"], 1)
+        prods = prod["producers"]
+        self.assertGreaterEqual(len(prods), 14)
+        pids = [x["id"] for x in prods]
+        self.assertEqual(len(pids), len(set(pids)), "Duplicate producer IDs")
+        for x in prods:
+            self.assertTrue(x["url"].startswith("https://"), f"Producer {x['id']} url must be https")
+            self.assertTrue(x["processes"], f"Producer {x['id']} missing processes")
+            self.assertTrue(x["authorization_required"], f"Producer {x['id']} must require user authorization")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-"""End-to-end integration test executing the 8 EngineerAnything benchmarks."""
+"""End-to-end integration test executing all 10 EngineerAnything benchmarks."""
 import json
 import shutil
 import subprocess
@@ -49,12 +49,14 @@ class BenchmarkIntegrationTests(unittest.TestCase):
             expected = (
                 [
                     "fdm-bracket", "sla-relief", "image-plate", "pcb-divider",
-                    "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "embedded-control-system",
+                    "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
+                    "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
                 ]
                 if full else
                 [
-                    "fdm-bracket", "sla-relief", "image-plate",
-                    "cgi-fighter-jet", "cnc-mounting-plate", "embedded-control-system",
+                    "fdm-bracket", "sla-relief", "image-plate", "cgi-fighter-jet",
+                    "cnc-mounting-plate", "embedded-control-system",
+                    "rugged-lora-enclosure", "aerodynamic-fan-duct",
                 ]
             )
             self.assertEqual(summary["benchmarks_passed"], expected)
