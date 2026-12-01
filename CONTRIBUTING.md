@@ -13,7 +13,20 @@ Thank you for contributing to the **EngineerAnything** universal engineering ski
 
 ```bash
 python3 -m unittest discover -s engineer-anything/tests -v
+
+# Optional: the pinned CAD stack used in CI (drawing/DXF/enclosure tests + no-Docker benchmarks).
+# Linux needs the OpenCASCADE runtime libraries: apt-get install libgl1 libglib2.0-0
+python3 -m venv /tmp/hardware-engineering-venv
+/tmp/hardware-engineering-venv/bin/pip install -r engineer-anything/requirements-cad.txt
 ```
+
+### Continuous integration
+
+| Workflow | Trigger | Runs |
+| --- | --- | --- |
+| `ci.yml` / `test` | every push to `main`, every PR | pure-Python tests, skill evals, `engineer.py doctor` |
+| `ci.yml` / `cad` | every push to `main`, every PR | pinned `requirements-cad.txt` + full unittest suite incl. drawing/DXF tests and the 10 no-Docker benchmarks; evidence uploaded as `benchmarks-no-docker` |
+| `containers.yml` | manual, weekly, and changes to Dockerfiles / `scripts/eda` / `benchmarks/mcu_node` | builds the Studio and Firmware/EDA images on x86_64 and runs all 15 benchmarks with clean-rebuild checks; evidence uploaded as `benchmarks-full` |
 
 This verifies:
 - Agent Skills YAML frontmatter compliance across all 11 skills
@@ -22,7 +35,7 @@ This verifies:
 - Secret-free, syntactically valid MCP JSON & TOML templates
 - `engineer.py` CLI behavior (multi-discipline `init`/`validate`, security, MOQ cost accounting, SHA-256 tamper detection, multi-client sync)
 - All 9 `checks.py` deterministic engineering auditors
-- End-to-end 8-benchmark integration (when the local CAD/CGI venv and Docker image are present)
+- End-to-end benchmark integration: 10 benchmarks with the CAD venv only, 14 with the Studio image, 15 with the Firmware image too
 
 ## Adding a new discipline skill or tool
 
