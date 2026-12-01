@@ -76,17 +76,17 @@ python3 engineer-anything/scripts/engineer.py producers --process pcb --region E
 # Audit a CNC/laser DXF before upload (exit 2 = blocking defect)
 /tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/dxf_audit.py part.dxf --process cnc --thickness 6 --min-tool-radius 3
 
-# Run all 14 end-to-end benchmarks, the 40-test suite, and skill routing evals
+# Run all 15 end-to-end benchmarks, the 50-test suite, and skill routing evals
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 python3 -m unittest discover -s engineer-anything/tests -v
 python3 engineer-anything/scripts/eval_skills.py
 ```
 
-## Verified end-to-end benchmarks (14 / 14 passing · 40 / 40 tests OK)
+## Verified end-to-end benchmarks (15 / 15 passing · 50 / 50 tests OK)
 
 See [`engineer-anything/benchmarks/README.md`](engineer-anything/benchmarks/README.md):
 
-1. `fdm-bracket` · 2. `sla-relief` · 3. `image-plate` · 4. `pcb-divider` · 5. `hybrid-enclosure` · 6. `cgi-fighter-jet` (After Effects `.glb`/`.obj`) · 7. `cnc-mounting-plate` (`DXF` + `STEP` + structural SF) · 8. `embedded-control-system` (C11 `clang` + Node.js ICD + thermal/PID sim) · 9. `rugged-lora-enclosure` (heat-set inserts, Parker O-ring groove, swelled LiPo keepout, SMA/USB-C + ISO 2D SVG drawing) · 10. `aerodynamic-fan-duct` (120 mm Noctua flange → offset 70 mm S-curve lofted duct + ISO 2D SVG drawing) · 11. **`fea-3d-bracket`** (real 3D `Gmsh 4.13` + `SciPy` FEM with 2× mesh convergence + ISO drawing + Maker-Checker approval) · 12. **`studio-spice-blender`** (real `ngspice 44.2` DC/AC/transient filter verification + real headless `Blender 4.3.2` Cycles PBR studio render & topology audit) · 13. **`carbon-drone-chassis`** (135 mm 3K carbon multi-plate FPV quadcopter frame + TPU camera canopy + COTS prop/motor/FC keepouts + DXF + ISO SVG + FDM critique) · 14. **`rust-safety-actuator`** (zero-dependency Rust actuator safety supervisor via `cargo test --offline` + `quote_parts.py` BOM lifecycle/landed-cost audit)
+1. `fdm-bracket` · 2. `sla-relief` · 3. `image-plate` · 4. `pcb-divider` · 5. `hybrid-enclosure` · 6. `cgi-fighter-jet` (After Effects `.glb`/`.obj`) · 7. `cnc-mounting-plate` (`DXF` + `STEP` + structural SF) · 8. `embedded-control-system` (C11 `clang` + Node.js ICD + thermal/PID sim) · 9. `rugged-lora-enclosure` (heat-set inserts, Parker O-ring groove, swelled LiPo keepout, SMA/USB-C + ISO 2D SVG drawing) · 10. `aerodynamic-fan-duct` (120 mm Noctua flange → offset 70 mm S-curve lofted duct + ISO 2D SVG drawing) · 11. **`fea-3d-bracket`** (real 3D `Gmsh 4.13` + `SciPy` FEM with 2× mesh convergence + ISO drawing + Maker-Checker approval) · 12. **`studio-spice-blender`** (real `ngspice 44.2` DC/AC/transient filter verification + real headless `Blender 4.3.2` Cycles PBR studio render & topology audit) · 13. **`carbon-drone-chassis`** (135 mm 3K carbon multi-plate FPV quadcopter frame + TPU camera canopy + COTS prop/motor/FC keepouts + DXF + ISO SVG + FDM critique) · 14. **`rust-safety-actuator`** (zero-dependency Rust actuator safety supervisor via `cargo test --offline` + `quote_parts.py` BOM lifecycle/landed-cost audit) · 15. **`mcu-env-node`** (STM32F411 + SHT45 monitor: JSON design → KiCad schematic → Freerouting-routed board with DRC 0/0/0 parity → Gerber/drill/CPL/BOM/STEP; bare-metal firmware with sanitizer host tests + 5/5 Renode HIL scenarios; slot-isolated PETG enclosure from the board; byte-identical clean rebuilds)
 
 ## Safety & authorization boundaries
 
