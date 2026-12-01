@@ -5,8 +5,8 @@ This repository maintains **one canonical implementation** of **EngineerAnything
 ## 1. Clone the repository
 
 ```bash
-git clone https://github.com/vctrchappot/engineeringskills.git
-cd engineeringskills
+git clone https://github.com/vctrchappot/EngineerAnything.git
+cd EngineerAnything
 ```
 
 ## 2. Synchronize skills into your agent client
