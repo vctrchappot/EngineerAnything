@@ -2,6 +2,19 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [3.3.0] — 2026-12-01 (Phase 4C: CI with CAD environment and container benchmarks)
+
+### Added
+- **`engineer-anything/requirements-cad.txt`:** pinned CAD/CGI Python stack (build123d 0.13.0 / OCCT, trimesh, matplotlib, pygltflib, ezdxf, NumPy, SciPy). Verified to install and run the suite on `linux/amd64` Python 3.12.
+- **`ci.yml` job `cad`:** installs the pinned stack plus the OCCT runtime libraries. It then runs the full unittest suite, so the drawing/DXF tests no longer skip in CI and the 10 no-Docker benchmarks run end to end (Node.js, clang and cargo come from the runner). Benchmark evidence is uploaded as an artifact.
+- **`containers.yml`:** builds the Studio and Firmware/EDA images on x86_64 and runs all 15 benchmarks with clean-rebuild reproducibility checks. It runs on manual dispatch, weekly, and on changes to the Dockerfiles, `scripts/eda` or `benchmarks/mcu_node`. Fab/hardware/enclosure evidence is uploaded.
+- `tests/test_benchmarks.py` honours `EA_BENCH_OUTPUT` so CI can keep the generated evidence.
+
+### Changed
+- PR CI now triggers for any base branch, so stacked phase PRs are tested.
+
+---
+
 ## [3.2.0] — 2026-12-01 (Phase 4B: MCU Hybrid Device, Schematic-to-Fab Pipeline, Firmware HIL)
 
 ### Added

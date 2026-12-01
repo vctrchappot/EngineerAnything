@@ -1,5 +1,6 @@
 """End-to-end integration test executing all 15 EngineerAnything benchmarks (as far as local images allow)."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -45,7 +46,8 @@ class BenchmarkIntegrationTests(unittest.TestCase):
     @unittest.skipUnless(_has_cad_env(), "CAD/CGI Python environment not present")
     def test_end_to_end_benchmarks(self):
         with tempfile.TemporaryDirectory(prefix="ea-bench-test-") as tmp:
-            out_dir = Path(tmp) / "out"
+            # EA_BENCH_OUTPUT keeps the evidence (CI uploads it as an artifact)
+            out_dir = Path(os.environ.get("EA_BENCH_OUTPUT") or Path(tmp) / "out")
             mode = _docker_mode()
             cmd = [sys.executable, str(RUN_BENCH), "--output", str(out_dir), "--skip-repro"]
             if mode == "none":
