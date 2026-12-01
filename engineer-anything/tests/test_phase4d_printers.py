@@ -4,6 +4,7 @@ The real-software verification (OctoPrint 2.0.2 Virtual Printer, Moonraker v0.9.
 benchmarks/printers/verify_printers.py and runs in the containers workflow; these tests pin the
 behaviour that must never regress: no request leaves the machine unless every gate passes.
 """
+import http.client
 import io
 import json
 import os
@@ -11,15 +12,39 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_DIR / "scripts" / "adapters"))
 import printer_link  # noqa: E402
+sys.path.insert(0, str(SKILL_DIR / "benchmarks" / "printers"))
+import verify_printers  # noqa: E402
 
 KEY = "test-key-0123456789"
+
+
+class FixtureReadinessTests(unittest.TestCase):
+    def test_octoprint_retries_intermediary_response_until_api_answers(self):
+        url = "http://127.0.0.1:5000/api/version"
+        responses = [http.client.BadStatusLine("Not found"),
+                     http.client.RemoteDisconnected(),
+                     urllib.error.HTTPError(url, 403, "Forbidden", None, None)]
+        with patch.object(verify_printers.urllib.request, "urlopen", side_effect=responses) as probe, \
+             patch.object(verify_printers.time, "sleep"):
+            verify_printers.wait_http(url, octoprint_startup=True)
+        self.assertEqual(probe.call_count, 3)
+
+    def test_unexpected_malformed_responses_are_errors(self):
+        for message, startup in (("Not found", False), ("invalid response", True)):
+            with self.subTest(message=message), \
+                 patch.object(verify_printers.urllib.request, "urlopen",
+                              side_effect=http.client.BadStatusLine(message)):
+                with self.assertRaises(http.client.BadStatusLine):
+                    verify_printers.wait_http("http://127.0.0.1/api/version", octoprint_startup=startup)
 
 
 def gcode(path, layers=3, x_max=50.0, relative=False):
