@@ -100,16 +100,22 @@ python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out
 python3 engineer-anything/benchmarks/run.py --no-docker --output /tmp/ea-local
 python3 engineer-anything/benchmarks/run.py --bench fea-3d-bracket --output /tmp/ea-fea
 python3 engineer-anything/benchmarks/run.py --bench studio-spice-blender --output /tmp/ea-studio
+python3 engineer-anything/benchmarks/run.py --bench carbon-drone-chassis --output /tmp/ea-drone
+python3 engineer-anything/benchmarks/run.py --bench rust-safety-actuator --output /tmp/ea-rust
 ```
 
 ---
 
-## Phase-3 Solvers, Critique & Read-Only Adapters
+## Phase-3 Solvers, Critique, PCB DFM, Evals & Read-Only Adapters
 
 - **`scripts/fea_check.py`** — Real 3D linear-elasticity FEM (`Gmsh` STEP meshing + `SciPy` sparse solve + reaction equilibrium + `--convergence` 2× mesh refinement)
 - **`scripts/spice_check.py`** — Real `ngspice` DC/AC/transient batch simulator & JSON assertion verifier
-- **`scripts/critique.py`** — Automated FDM/CGI mesh DFM critic (`critique.py mesh`) & adversarial Maker-Checker JSON review-contract validator (`critique.py review-contract`)
+- **`scripts/critique.py`** — Automated FDM/CGI mesh DFM critic (`mesh`), 2×2 labeled multi-view image stitcher (`contact-sheet`), and adversarial Maker-Checker JSON review-contract validator (`review-contract`)
+- **`scripts/pcb_review.py`** — Pure-stdlib `.kicad_pcb` manufacturing DFM auditor (minimum trace width, via/THT drill & annular ring, board-edge copper clearance, silkscreen-over-pad)
+- **`scripts/eval_skills.py`** — Cross-client Agent-Skills frontmatter token-budget audit (~903 discovery tokens across 11 skills), progressive-disclosure body line limits, and bilingual EN/DE prompt-routing evaluator
 - **`scripts/cad_features.py`** — Reusable parametric `build123d` feature & COTS keepout primitives
 - **`scripts/drawing.py`** — Deterministic OCCT HLR ISO 2D multi-view SVG technical drawing generator
 - **`scripts/blender_studio.py`** — Headless Blender `bpy` Cycles 3-point studio render (`pbr`/`clay`/`clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
 - **`scripts/adapters/fetch_pbr.py`** — Read-only Poly Haven CC0 API search & SHA-256 verified downloader
+- **`scripts/adapters/fetch_eda_part.py`** — Read-only `easyeda2kicad` wrapper & `.kicad_mod` footprint geometry/courtyard/silkscreen sanity auditor
+- **`scripts/adapters/quote_parts.py`** — Read-only BOM lifecycle (`NRND`/`EOL`) & stock risk normalizer emitting `engineer.py cost`-ready JSON

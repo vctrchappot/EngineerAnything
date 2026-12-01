@@ -21,5 +21,8 @@ jobs:
       - name: Run automated skill, CLI, and deterministic check tests
         run: python3 -m unittest discover -s engineer-anything/tests -v
 
+      - name: Run cross-client skill token-budget and routing evals
+        run: python3 engineer-anything/scripts/eval_skills.py
+
       - name: Run environment diagnostics smoke check
         run: python3 engineer-anything/scripts/engineer.py doctor

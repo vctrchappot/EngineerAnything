@@ -3,7 +3,7 @@ name: engineer-anything
 description: Universal modular engineering master skill for conceiving, designing, simulating, verifying, revising, and manufacturing almost any technical, digital, or physical project. Use for 3D CGI/VFX assets (After Effects, Blender, glTF, USD), parametric CAD, reverse engineering, FDM/SLA/CNC manufacturing, electronics and PCBs, embedded firmware, control software and web interfaces, robotics/mechatronics, engineering simulations, and complete interdisciplinary products.
 compatibility: Local shell and Python 3.10+ for bundled orchestration and verification utilities. Install only the native tools required by active project disciplines.
 metadata:
-  version: "2.0.0"
+  version: "3.0.0"
   brand: "EngineerAnything"
 ---
 
@@ -46,8 +46,8 @@ Act as a universal, interdisciplinary engineering system that closes the gap bet
 ## 4. Engineer, Simulate & Verify Iteratively
 
 - Compare feasible architectures against mandatory criteria, performance, manufacturability, and landed cost.
-- Build on reusable verified primitives: [`scripts/cad_features.py`](scripts/cad_features.py) (heat-set inserts, O-ring glands, wire channels, COTS keepouts, lofted ducts, [packaging DFM](references/packaging-dfm.md)), [`scripts/drawing.py`](scripts/drawing.py) (OCCT HLR ISO 2D multi-view SVG drawings), and [`scripts/blender_studio.py`](scripts/blender_studio.py) (headless studio PBR/clay+wireframe renders & topology audits).
-- Execute a closed [visual self-critique loop](references/visual-critique.md) (`Build → Multi-View Render → Critique → Patch`) alongside deterministic audits in `scripts/checks.py` (`tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit`).
+- Build on reusable verified primitives: [`scripts/cad_features.py`](scripts/cad_features.py) (heat-set inserts, O-ring glands, wire channels, COTS keepouts, lofted ducts, [packaging DFM](references/packaging-dfm.md)), [`scripts/drawing.py`](scripts/drawing.py) (OCCT HLR ISO 2D multi-view SVG drawings), [`scripts/blender_studio.py`](scripts/blender_studio.py) (headless Cycles PBR/clay renders & topology audits), [`assets/circuits/`](assets/circuits/README.md) (verified reference circuit blocks), and read-only `scripts/adapters/` (`fetch_pbr.py`, `fetch_eda_part.py`, `quote_parts.py`).
+- Execute a closed [visual self-critique loop](references/visual-critique.md) and formal [Maker-Checker review](references/maker-checker.md) using `scripts/critique.py` (`mesh`, `contact-sheet`, `review-contract`), real solvers (`scripts/fea_check.py`, `scripts/spice_check.py`), `scripts/pcb_review.py`, and deterministic stdlib audits in `scripts/checks.py` (`tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit`).
 - Never fabricate specs, dimensions, simulation results, stock, quotes, or test measurements. Passing ERC, DRC, or a clean render does not establish physical functionality. Iterate until every defect and failing gate is resolved.
 
 ## 5. Cost, Gate & Release
