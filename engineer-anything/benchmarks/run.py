@@ -149,6 +149,12 @@ def docker_run(image, mounts, shell_cmd, hostname=None):
     cmd = ["docker", "run", "--rm", "--network", "none", *(["--hostname", hostname] if hostname else [])]
     for host_path, container_path, mode in mounts:
         cmd.extend(["-v", f"{Path(host_path).resolve()}:{container_path}:{mode}"])
+    # Containers run as root; on Linux hosts their files in rw bind mounts would stay root-owned and
+    # undeletable by the caller (Docker Desktop hides this). Hand ownership back, keep the exit code.
+    rw = [c for _, c, mode in mounts if mode == "rw"]
+    if rw and hasattr(os, "getuid") and os.getuid() != 0:
+        owner = f"{os.getuid()}:{os.getgid()}"
+        shell_cmd = (f"rc=0; ( {shell_cmd} ) || rc=$?; chown -R {owner} {' '.join(rw)} 2>/dev/null || true; exit $rc")
     cmd.extend([image, "sh", "-ec", shell_cmd])
     return run_cmd(cmd)
 
@@ -1673,19 +1679,27 @@ def bench_mcu_env_node(out_root, cad_py, cad_versions, docker_image, docker_vers
             hw2 = build_hw(Path(tmp) / "hw")
             fw2 = build_fw(Path(tmp) / "fw")
             mech2 = build_mech(Path(tmp) / "hw", Path(tmp) / "mech")
+            board2 = Path(tmp) / "hw" / "hardware" / board.name
+            board_check = json.loads(docker_run(
+                FIRMWARE_IMAGE, [(SKILL_DIR, "/ea", "ro"), (board.parent, "/first", "ro"),
+                                 (board2.parent, "/second", "ro")],
+                f"python3 /ea/benchmarks/mcu_node/compare_board.py /first/{board.name} /second/{board.name}",
+            ).stdout)
             diffs = {
-                "kicad_pcb_sha256": (file_sha256(board), file_sha256(Path(tmp) / "hw" / "hardware" / "mcu-node.kicad_pcb")),
                 "firmware_bin_sha256": (fw["build"]["bin_sha256"], fw2["build"]["bin_sha256"]),
                 "enclosure_collisions": (mech["collisions_mm3"], mech2["collisions_mm3"]),
                 "enclosure_base": (mech["base"], mech2["base"]),
             }
             diffs = {k: v for k, v in diffs.items() if v[0] != v[1]}
-            if diffs:
-                raise RuntimeError(f"mcu-env-node reproducibility mismatch: {diffs}; route attempts "
-                                   f"{hw['route']['attempts']} vs {hw2['route']['attempts']}")
-            repro_report = {"clean_rebuild_match": True, "kicad_pcb_sha256_identical": True,
-                            "firmware_bin_sha256_identical": True, "enclosure_metrics_identical": True,
+            match = board_check["equivalent"] and not diffs
+            repro_report = {"clean_rebuild_match": match,
+                            "kicad_pcb_sha256": [file_sha256(board), file_sha256(board2)],
+                            "kicad_pcb_equivalence": board_check, "other_differences": diffs,
                             "route_attempts": [hw["route"]["attempts"], hw2["route"]["attempts"]]}
+            if not match:
+                write_json(proj / "reports" / "reproducibility.json", repro_report)
+                shutil.copy2(board2, proj / "reports" / "mcu-node-rebuilt.kicad_pcb")
+                raise RuntimeError(f"mcu-env-node reproducibility mismatch: {proj / 'reports' / 'reproducibility.json'}")
     write_json(proj / "reports" / "reproducibility.json", repro_report)
 
     write_json(proj / "interfaces.json", {
@@ -1746,7 +1760,7 @@ def bench_mcu_env_node(out_root, cad_py, cad_versions, docker_image, docker_vers
     gates["fdm"] = pass_entry("PrusaSlicer + gcode-audit + critique", f"base {slices['base']['layer_count']} L, lid {slices['lid']['layer_count']} L, overhang {critiques['base']['metrics']['overhang_gt45_pct']}/{critiques['lid']['metrics']['overhang_gt45_pct']} %", ["reports/fdm-slices.json", "reports/mesh-critique.json"])
     gates["manufacturing"] = pass_entry("kicad-cli fab export", f"{len(gerbers)} Gerber/drill/job files + CPL + BOM + STEP", ["reports/fab-exports.json", "exports/fab/mcu-node-bom.csv", "exports/fab/mcu-node-cpl.csv"])
     gates["safety"] = pass_entry("Design review", "USB 5 V only; 1.5 A PTC + SMAJ5.0A TVS on input; no mains; flashing/ordering need explicit authorization", ["src/design.json", "test-plan.md"])
-    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical .kicad_pcb sha256, firmware .bin sha256 and enclosure metrics" if not skip_repro else "skipped", ["reports/reproducibility.json"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical editable PCB layout, equivalent copper fills, identical firmware binary and enclosure metrics" if not skip_repro else "skipped", ["reports/reproducibility.json"])
     gates["availability"] = {"status": "pending", "notes": "Needs a dated live distributor snapshot (reports/quote-request.json -> quote_parts.py)"}
     gates["cost"] = {"status": "pending", "notes": "Prices unknown by design: no invented numbers; landed_total null until a live quote"}
 
