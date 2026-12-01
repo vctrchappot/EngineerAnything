@@ -1,0 +1,17 @@
+{
+  "id": "lipo_charger_mcp73831",
+  "name": "1S 4.2V LiPo Linear Charger (MCP73831) + Safety Requirements",
+  "voltage_in_v": "4.5-5.5",
+  "charge_voltage_v": 4.2,
+  "charge_current_formula": "I_chg (mA) = 1000 / R_prog (kOhm); e.g. R_prog = 2.0 kOhm -> 500 mA (<= 0.5C–1C of cell capacity).",
+  "mandatory_rules": [
+    "NEVER omit cell over-discharge/over-current/short-circuit protection (use UL/UN38.3 certified protected LiPo pack with onboard PCM or add DW01A + FS8205A protection IC).",
+    "Never exceed 0.5C charge rate unless the specific cell datasheet explicitly permits 1C.",
+    "Reserve >= +15% Z swelling clearance (min +1.0 mm) and smooth non-piercing walls in mechanical enclosure (see packaging-dfm.md).",
+    "For simultaneous load + charge (power-path), add a P-MOSFET + Schottky diode load-sharing stage so charger termination is not fooled by system load."
+  ],
+  "bom_reference": [
+    {"ref": "U_CHG", "part": "1S Li-Ion/LiPo 4.2V charger SOT-23-5", "mpn": "MCP73831T-2ACI/OT", "manufacturer": "Microchip"},
+    {"ref": "R_PROG", "part": "2.0 kOhm 1% 0603 resistor (500 mA)", "mpn": "RC0603FR-072KL", "manufacturer": "Yageo"}
+  ]
+}

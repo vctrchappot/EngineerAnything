@@ -1,0 +1,16 @@
+{
+  "id": "ldo_3v3_reg",
+  "name": "5V to 3.3V Low-Noise LDO Regulator (600 mA max)",
+  "voltage_in_v": "3.7-6.0",
+  "voltage_out_v": 3.3,
+  "max_current_a": 0.6,
+  "thermal_check_formula": "P_diss = (Vin - 3.3) * I_load; verify Tj = Tamb + P_diss * Rja_sot23_5 (~200 C/W) <= 105 C (20 C margin below 125 C max).",
+  "mandatory_rules": [
+    "Place 4.7 uF–10 uF X7R/X5R (>= 10V rated) ceramic capacitors within 2 mm of VIN and VOUT pins with solid GND return vias.",
+    "If continuous load exceeds 300 mA from 5V (P_diss > 0.51 W), switch to a synchronous buck converter to avoid SOT-23-5 thermal shutdown."
+  ],
+  "bom_reference": [
+    {"ref": "U_REG", "part": "3.3V 600mA LDO SOT-23-5", "mpn": "AP2112K-3.3TRG1", "manufacturer": "Diodes Inc."},
+    {"ref": "C_IN,C_OUT", "part": "10 uF 16V X5R 0805 ceramic cap", "mpn": "CL21A106KOQNNNE", "manufacturer": "Samsung"}
+  ]
+}
