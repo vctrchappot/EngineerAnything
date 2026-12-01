@@ -131,6 +131,44 @@ def validate_review_contract(review_path):
     }
 
 
+def build_contact_sheet(images, output_path, title="EngineerAnything Visual Critique Sheet", subtitle=""):
+    """Assemble 2-4 rendered PNG views into a 2x2 high-contrast inspection contact sheet (requires Pillow)."""
+    from PIL import Image, ImageDraw
+
+    imgs = [Image.open(Path(im)).convert("RGB") for im in images]
+    if not imgs:
+        raise ValueError("Provide at least one image for contact sheet")
+    tile_w, tile_h = 640, 480
+    header_h = 56
+    cols = 2 if len(imgs) > 1 else 1
+    rows = (len(imgs) + cols - 1) // cols
+    pad = 12
+    sheet_w = cols * tile_w + (cols + 1) * pad
+    sheet_h = header_h + rows * tile_h + (rows + 1) * pad
+    canvas = Image.new("RGB", (sheet_w, sheet_h), (15, 23, 42))
+    draw = ImageDraw.Draw(canvas)
+    draw.text((pad, 12), title, fill=(248, 250, 252))
+    if subtitle:
+        draw.text((pad, 32), subtitle, fill=(148, 163, 184))
+
+    for idx, (im, src_path) in enumerate(zip(imgs, images)):
+        r, c = divmod(idx, cols)
+        im_copy = im.copy()
+        im_copy.thumbnail((tile_w, tile_h - 22))
+        x = pad + c * (tile_w + pad)
+        y = header_h + pad + r * (tile_h + pad)
+        draw.rectangle([x, y, x + tile_w, y + tile_h], fill=(30, 41, 59), outline=(71, 85, 105))
+        ox = x + (tile_w - im_copy.width) // 2
+        oy = y + (tile_h - 22 - im_copy.height) // 2
+        canvas.paste(im_copy, (ox, oy))
+        draw.text((x + 8, y + tile_h - 18), Path(src_path).name, fill=(203, 213, 225))
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out)
+    return {"contact_sheet": str(out), "images_included": len(imgs), "size_px": [sheet_w, sheet_h], "pass": True}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -144,13 +182,22 @@ def main():
     pr = sub.add_parser("review-contract", help="Validate Maker-Checker JSON review report")
     pr.add_argument("review", type=Path)
 
+    pc = sub.add_parser("contact-sheet", help="Stitch multi-angle renders into one 2x2 inspection PNG")
+    pc.add_argument("output", type=Path)
+    pc.add_argument("images", nargs="+", type=Path)
+    pc.add_argument("--title", default="EngineerAnything Visual Critique Sheet")
+    pc.add_argument("--subtitle", default="")
+
     args = parser.parse_args()
     try:
         if args.command == "mesh":
             res = critique_mesh(args.file, args.process, args.max_overhang_pct, args.max_triangles)
             ok = res["verdict"] != "block"
-        else:
+        elif args.command == "review-contract":
             res = validate_review_contract(args.review)
+            ok = res["pass"]
+        else:
+            res = build_contact_sheet(args.images, args.output, args.title, args.subtitle)
             ok = res["pass"]
         print(json.dumps(res, indent=2))
         if not ok:
