@@ -7,7 +7,9 @@ Steps (each pcbnew step in its own process): export DSN -> Freerouting JAR headl
 widen router neck-downs to the board minimum -> GND pours on F.Cu/B.Cu + fill -> remove DRC-reported
 dangling vias/stubs by UUID (text level) and refill. Freerouting is not run-to-run deterministic, so the
 whole sequence is repeated from the unrouted board up to --attempts times and the result with the
-fewest DRC unconnected items / violations is kept. The JSON summary reports every attempt.
+fewest DRC unconnected items / violations is kept. Freerouting (one thread) is deterministic for a
+given DSN, so attempt N>0 re-exports with a seeded permutation of component/net order; board UUIDs are
+renumbered deterministically, so the same inputs give the same board. The JSON summary reports every attempt.
 Routing completeness is NOT asserted here; `kicad-cli pcb drc --schematic-parity` is the authority.
 """
 import argparse
@@ -61,6 +63,10 @@ def stage_route(args):
     dsn, ses = args.board.with_suffix(".dsn"), args.board.with_suffix(".ses")
     if not pcb.ExportSpecctraDSN(board, str(dsn)):
         raise SystemExit("DSN export failed")
+    if args.attempt:
+        # Retry = same design, different (seeded) item order: Freerouting is deterministic for a
+        # given DSN, but its result depends on component/net order.
+        dsn.write_text(pcb_text.permute_dsn(dsn.read_text(), args.attempt))
     t0 = time.time()
     proc = subprocess.run([args.freerouting, "-de", str(dsn), "-do", str(ses), "-mp", str(args.passes),
                            "-mt", str(args.threads)], capture_output=True, text=True)
@@ -107,18 +113,18 @@ def drc_json(board_path, out_json):
     return json.loads(Path(out_json).read_text())
 
 
-def run_stage(args, stage):
+def run_stage(args, stage, attempt=0):
     common = [str(args.board), "--gnd", args.gnd, "--passes", str(args.passes),
-              "--freerouting", args.freerouting, "--threads", str(args.threads)]
+              "--freerouting", args.freerouting, "--threads", str(args.threads), "--attempt", str(attempt)]
     proc = subprocess.run([sys.executable, __file__, *common, "--stage", stage], capture_output=True, text=True)
     if proc.returncode != 0:
         raise SystemExit(f"stage {stage} failed:\n{proc.stderr[-3000:]}")
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def route_once(args):
+def route_once(args, attempt):
     """route -> widen neck-downs -> pour -> DRC-driven debris removal. Returns stats incl. DRC score."""
-    out = run_stage(args, "route")
+    out = run_stage(args, "route", attempt)
     # Freerouting necks tracks down at some pads (seen: 0.12 mm against a 0.15 mm board minimum).
     # Restore the board minimum width at text level; the DRC below re-checks clearance.
     min_w = pcb_text_min_width(args.board)
@@ -154,22 +160,23 @@ def main():
     ap.add_argument("--threads", type=int, default=1,
                     help="Freerouting threads; >1 is faster but makes results run-to-run nondeterministic")
     ap.add_argument("--attempts", type=int, default=5, help="re-route from scratch until 0 unrouted, at most N times")
+    ap.add_argument("--attempt", type=int, default=0, help=argparse.SUPPRESS)
     ap.add_argument("--stage", choices=("all", "route", "pour"), default="all")
     args = ap.parse_args()
     if args.stage != "all":
         print(json.dumps({"route": stage_route, "pour": stage_pour}[args.stage](args)))
         return
 
-    # Freerouting results vary run to run (observed even with one thread). Each attempt runs the whole
+    # The first DSN can leave connections unrouted for a given item order. Each attempt runs the whole
     # pipeline from a pristine copy and is scored by KiCad's DRC (unconnected items, then violations);
     # the best board is kept and the first clean one ends the search.
     pristine = args.board.with_suffix(".unrouted.kicad_pcb")
     best_path = args.board.with_suffix(".best.kicad_pcb")
     shutil.copyfile(args.board, pristine)
     best, history = None, []
-    for _ in range(args.attempts):
+    for attempt in range(args.attempts):
         shutil.copyfile(pristine, args.board)
-        res = route_once(args)
+        res = route_once(args, attempt)
         history.append({"unconnected": res["unconnected"], "drc_violations": res["drc_violations"]})
         if best is None or (res["unconnected"], res["drc_violations"]) < (best["unconnected"], best["drc_violations"]):
             best = res
@@ -178,6 +185,7 @@ def main():
             break
     shutil.move(best_path, args.board)
     pristine.unlink()
+    pcb_text.canonicalize(args.board)
     out = {"board": str(args.board), **best, "attempts": history}
     print(json.dumps(out, indent=2))
 
