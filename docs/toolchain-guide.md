@@ -14,7 +14,7 @@ Query them on demand via `engineer.py discover`, `engineer.py resources`, and `e
 - A tool may only be marked `"source_status": "verified"` when its `validated[]` array contains at least one complete dated record (`version`, `environment`, `date`, `command`, `checks`).
 - Unverified tools remain `"documented; function untested"` (or `"unresolved identity"` for `hardware-kit`).
 
-## Current runtime-verified baseline (12 tools)
+## Current runtime-verified baseline (13 tools)
 
 | Tool | Verified version | Environment | Verified capabilities |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@ Query them on demand via `engineer.py discover`, `engineer.py resources`, and `e
 | `blender` | `4.3.2+dfsg-2` | Docker `engineer-anything-studio:debian13` | Headless Cycles 3-point studio PBR/clay renders, bmesh topology/UV audit & GLB export |
 | `clang` | `Apple clang 17.0.0` | macOS arm64 host | C11 `-Wall -Wextra -Werror` embedded PID build + native host unit test execution |
 | `nodejs` | `v24.11.0` | macOS arm64 host | `node --test` JSON telemetry ICD, command clamping, E-stop & heartbeat timeout tests |
+| `rust-cargo` | `cargo 1.91.1` | macOS arm64 host | Zero-dependency Rust actuator safety supervisor (`cargo test --offline`, clamp, E-stop, watchdog & NaN latches) |
 
 ## Promoting a documented tool to `verified`
 
