@@ -1673,10 +1673,16 @@ def bench_mcu_env_node(out_root, cad_py, cad_versions, docker_image, docker_vers
             hw2 = build_hw(Path(tmp) / "hw")
             fw2 = build_fw(Path(tmp) / "fw")
             mech2 = build_mech(Path(tmp) / "hw", Path(tmp) / "mech")
-            same_board = file_sha256(Path(tmp) / "hw" / "hardware" / "mcu-node.kicad_pcb") == file_sha256(board)
-            if not same_board or fw2["build"]["bin_sha256"] != fw["build"]["bin_sha256"] or \
-                    mech2["collisions_mm3"] != mech["collisions_mm3"] or mech2["base"] != mech["base"]:
-                raise RuntimeError("mcu-env-node reproducibility mismatch")
+            diffs = {
+                "kicad_pcb_sha256": (file_sha256(board), file_sha256(Path(tmp) / "hw" / "hardware" / "mcu-node.kicad_pcb")),
+                "firmware_bin_sha256": (fw["build"]["bin_sha256"], fw2["build"]["bin_sha256"]),
+                "enclosure_collisions": (mech["collisions_mm3"], mech2["collisions_mm3"]),
+                "enclosure_base": (mech["base"], mech2["base"]),
+            }
+            diffs = {k: v for k, v in diffs.items() if v[0] != v[1]}
+            if diffs:
+                raise RuntimeError(f"mcu-env-node reproducibility mismatch: {diffs}; route attempts "
+                                   f"{hw['route']['attempts']} vs {hw2['route']['attempts']}")
             repro_report = {"clean_rebuild_match": True, "kicad_pcb_sha256_identical": True,
                             "firmware_bin_sha256_identical": True, "enclosure_metrics_identical": True,
                             "route_attempts": [hw["route"]["attempts"], hw2["route"]["attempts"]]}

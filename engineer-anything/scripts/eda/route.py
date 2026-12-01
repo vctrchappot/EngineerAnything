@@ -68,8 +68,11 @@ def stage_route(args):
         # given DSN, but its result depends on component/net order.
         dsn.write_text(pcb_text.permute_dsn(dsn.read_text(), args.attempt))
     t0 = time.time()
-    proc = subprocess.run([args.freerouting, "-de", str(dsn), "-do", str(ses), "-mp", str(args.passes),
-                           "-mt", str(args.threads)], capture_output=True, text=True)
+    # Freerouting 2.5 ignores the legacy -mt for its optimizer (logs optimizer.max_threads=<cores-1>),
+    # and a multithreaded optimizer makes the routed board differ run to run. Use the settings paths.
+    proc = subprocess.run([args.freerouting, "-de", str(dsn), "-do", str(ses),
+                           f"--router.autorouter.max_passes={args.passes}",
+                           f"--router.optimizer.max_threads={args.threads}"], capture_output=True, text=True)
     log = (proc.stdout + proc.stderr).splitlines()
     if proc.returncode != 0 or not ses.exists():
         raise SystemExit("freerouting failed:\n" + "\n".join(log[-30:]))
