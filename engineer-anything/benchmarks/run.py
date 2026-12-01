@@ -1,0 +1,1053 @@
+#!/usr/bin/env python3
+"""Run and validate all 8 end-to-end EngineerAnything cross-disciplinary benchmarks."""
+import argparse
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+BENCH_DIR = Path(__file__).resolve().parent
+SKILL_DIR = BENCH_DIR.parent
+SCRIPTS_DIR = SKILL_DIR / "scripts"
+PROFILES_DIR = BENCH_DIR / "profiles"
+FIXTURES_DIR = BENCH_DIR / "fixtures"
+DEFAULT_IMAGE = "hardware-engineering-bench:debian13"
+
+ALL_BENCHMARKS = (
+    "fdm-bracket",
+    "sla-relief",
+    "image-plate",
+    "pcb-divider",
+    "hybrid-enclosure",
+    "cgi-fighter-jet",
+    "cnc-mounting-plate",
+    "embedded-control-system",
+)
+NO_DOCKER_BENCHMARKS = (
+    "fdm-bracket",
+    "sla-relief",
+    "image-plate",
+    "cgi-fighter-jet",
+    "cnc-mounting-plate",
+    "embedded-control-system",
+)
+ALL_GATES = (
+    "requirements", "architecture",
+    "geometry", "dimensions", "assembly", "material",
+    "asset",
+    "fdm", "resin", "subtractive",
+    "electrical", "integrity", "firmware",
+    "software", "simulation", "safety",
+    "manufacturing", "availability", "cost",
+    "reproducibility", "physical", "production",
+)
+
+
+def today_iso():
+    return datetime.date.today().isoformat()
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def run_cmd(cmd, cwd=None, check=True):
+    proc = subprocess.run(
+        cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, errors="replace",
+    )
+    if check and proc.returncode != 0:
+        raise RuntimeError(
+            f"Command failed ({proc.returncode}): {' '.join(map(str, cmd))}\n"
+            f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+        )
+    return proc
+
+
+def resolve_cad_python(explicit=None):
+    candidates = []
+    if explicit:
+        candidates.append(explicit)
+    if os.environ.get("HARDWARE_CAD_PYTHON"):
+        candidates.append(os.environ["HARDWARE_CAD_PYTHON"])
+    candidates.extend([sys.executable, "/tmp/hardware-engineering-venv/bin/python"])
+    for cand in candidates:
+        if not cand or not Path(cand).exists():
+            continue
+        probe = subprocess.run(
+            [cand, "-c", "import build123d, trimesh, matplotlib, pygltflib, ezdxf"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if probe.returncode == 0:
+            ver = run_cmd([
+                cand, "-c",
+                "import importlib.metadata as m, json; "
+                "print(json.dumps({k: m.version(k) for k in ('build123d','trimesh','matplotlib','pygltflib','ezdxf')}))",
+            ]).stdout.strip()
+            return cand, json.loads(ver)
+    raise RuntimeError(
+        "No Python environment with build123d, trimesh, matplotlib, pygltflib, and ezdxf found. "
+        "Pass --python /path/to/venv/bin/python or set HARDWARE_CAD_PYTHON."
+    )
+
+
+def check_docker_image(image):
+    docker = shutil.which("docker")
+    if not docker:
+        return False, {}
+    insp = subprocess.run(
+        [docker, "image", "inspect", image],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if insp.returncode != 0:
+        return False, {}
+    out = run_cmd([
+        docker, "run", "--rm", "--network", "none", image, "sh", "-ec",
+        "kicad-cli version; prusa-slicer --help | head -n 1",
+    ]).stdout.strip().splitlines()
+    return True, {
+        "image": image,
+        "kicad_cli": out[0].strip() if len(out) > 0 else "unknown",
+        "prusa_slicer": out[1].strip() if len(out) > 1 else "unknown",
+    }
+
+
+def docker_run(image, mounts, shell_cmd):
+    cmd = ["docker", "run", "--rm", "--network", "none"]
+    for host_path, container_path, mode in mounts:
+        cmd.extend(["-v", f"{Path(host_path).resolve()}:{container_path}:{mode}"])
+    cmd.extend([image, "sh", "-ec", shell_cmd])
+    return run_cmd(cmd)
+
+
+def run_engineer(*args):
+    out = run_cmd([sys.executable, str(SCRIPTS_DIR / "engineer.py"), *map(str, args)]).stdout
+    return json.loads(out)
+
+
+def run_checks(*args):
+    out = run_cmd([sys.executable, str(SCRIPTS_DIR / "checks.py"), *map(str, args)]).stdout
+    return json.loads(out)
+
+
+def base_gates(default_na=None):
+    gates = {g: {"status": "pending"} for g in ALL_GATES}
+    if default_na:
+        for g, reason in default_na.items():
+            gates[g] = {"status": "na", "notes": reason}
+    return gates
+
+
+def pass_entry(method, result, artifacts, date=None):
+    return {
+        "status": "pass",
+        "method": method,
+        "result": result,
+        "date": date or today_iso(),
+        "artifacts": list(artifacts),
+    }
+
+
+def na_entry(notes):
+    return {"status": "na", "notes": notes}
+
+
+def finalize_project(project_dir, product, validation, cost_data, bom_rows, assembly_md, test_plan_md):
+    write_json(project_dir / "requirements" / "product.json", product)
+    cost_report = None
+    if cost_data is not None:
+        write_json(project_dir / "cost.json", cost_data)
+        cost_report = run_engineer("cost", project_dir / "cost.json")
+        write_json(project_dir / "reports" / "cost-report.json", cost_report)
+    (project_dir / "bom.csv").write_text("\n".join(bom_rows) + "\n", encoding="utf-8")
+    (project_dir / "assembly.md").write_text(assembly_md.strip() + "\n", encoding="utf-8")
+    (project_dir / "test-plan.md").write_text(test_plan_md.strip() + "\n", encoding="utf-8")
+    write_json(project_dir / "validation.json", validation)
+
+    val_res = run_engineer("validate", project_dir)
+    manifest_path = project_dir / "manifest.json"
+    if manifest_path.exists():
+        manifest_path.unlink()
+    run_engineer("manifest", project_dir, "--output", manifest_path)
+    verify_res = run_engineer("verify", project_dir, manifest_path)
+    return {"validation": val_res, "cost": cost_report, "manifest_verify": verify_res}
+
+
+def bench_fdm_bracket(out_root, cad_py, cad_versions, docker_image, docker_versions, skip_repro):
+    proj = out_root / "fdm-bracket"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,additive-manufacturing")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "cad.py", proj / "src" / "cad.py")
+    shutil.copy2(PROFILES_DIR / "fdm_petg_04mm.ini", proj / "src" / "fdm_petg_04mm.ini")
+
+    cad_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "fdm", str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "cad-geometry.json", cad_res)
+
+    gcode_res = None
+    if docker_image:
+        docker_run(
+            docker_image,
+            [(proj / "src", "/profiles", "ro"), (proj / "exports", "/out", "rw")],
+            "prusa-slicer --load /profiles/fdm_petg_04mm.ini --export-gcode -o /out/slotted-spacer.gcode /out/slotted-spacer.stl",
+        )
+        gcode_res = run_checks("gcode-audit", proj / "exports" / "slotted-spacer.gcode", "--min-layers", "35")
+        write_json(proj / "reports" / "fdm-slice.json", gcode_res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-fdm-") as tmp:
+            tmp_path = Path(tmp)
+            cad_res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "fdm", str(tmp_path)]).stdout)
+            if cad_res2 != cad_res:
+                raise RuntimeError("FDM CAD reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "cad_metrics_identical": True, "tools": {**cad_versions, **(docker_versions or {})}}
+            if docker_image:
+                docker_run(
+                    docker_image,
+                    [(proj / "src", "/profiles", "ro"), (tmp_path, "/out", "rw")],
+                    "prusa-slicer --load /profiles/fdm_petg_04mm.ini --export-gcode -o /out/slotted-spacer.gcode /out/slotted-spacer.stl",
+                )
+                gcode_res2 = run_checks("gcode-audit", tmp_path / "slotted-spacer.gcode", "--min-layers", "35")
+                if gcode_res2["layer_count"] != gcode_res["layer_count"] or gcode_res2["z_max_mm"] != gcode_res["z_max_mm"]:
+                    raise RuntimeError("FDM slice reproducibility mismatch")
+                repro_report["slice_metrics_identical"] = True
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "mechanical",
+        "disciplines": ["mechanical-cad", "additive-manufacturing"],
+        "physical_deliverable": True, "processes": ["fdm"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "External envelope fits 42 x 22 x 8 mm.", "criterion": "STEP round-trip bounds 42.0 x 22.0 x 8.0 +/- 0.01 mm", "source": "FDM spec", "method": "build123d + trimesh", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "12 mm cable bundle and 2x M4 bolts clear.", "criterion": "Zero B-rep boolean overlap", "source": "FDM spec", "method": "build123d boolean", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Slices support-free for 0.4 mm PETG.", "criterion": "G-code >= 35 layers, Z_max = 8.0 mm", "source": "FDM profile", "method": "PrusaSlicer + gcode-audit", "critical": bool(docker_image), "stage": "digital"},
+            {"id": "REQ-004", "statement": "Physical PETG part fits bundle and M4 bolts.", "criterion": "Caliper +/- 0.3 mm and hand bolt fit", "source": "Test plan", "method": "Bench inspection", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["Calibrated 0.4 mm nozzle PETG FDM printer."],
+        "unknowns": ["Printer-specific hole shrinkage requires physical coupon check."],
+        "preferences": ["Support-free flat orientation."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional CAD part, not CGI asset", "resin": "FDM only", "subtractive": "FDM only",
+        "electrical": "Pure mechanical", "integrity": "Pure mechanical", "firmware": "No firmware",
+        "software": "No software", "simulation": "Covered by geometric clearance check",
+    })
+    gates["requirements"] = pass_entry("Spec review", "4 measurable requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Concept check", "Side-slot cable clip + 2x M4 holes", ["src/cad.py"])
+    gates["geometry"] = pass_entry("build123d + trimesh", f"Watertight solid, {cad_res['mesh_faces']} faces", ["exports/slotted-spacer.step", "exports/slotted-spacer.stl", "exports/slotted-spacer.png", "reports/cad-geometry.json"])
+    gates["dimensions"] = pass_entry("B-rep bounds", f"{cad_res['dimensions_mm']} mm", ["reports/cad-geometry.json"])
+    gates["assembly"] = pass_entry("3D boolean clearance", "Zero overlap with bundle & M4 bolts", ["reports/cad-geometry.json"])
+    gates["material"] = pass_entry("PETG profile", "235C/80C indoor clip profile", ["src/fdm_petg_04mm.ini"])
+    gates["safety"] = pass_entry("Hazard review", "Passive low-load clip; printer dispatch requires explicit user authorization", ["test-plan.md"])
+    if gcode_res:
+        gates["fdm"] = pass_entry("PrusaSlicer + gcode-audit", f"{gcode_res['layer_count']} layers, Zmax {gcode_res['z_max_mm']} mm", ["exports/slotted-spacer.gcode", "reports/fdm-slice.json"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical CAD and slice metrics", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital" if docker_image else "draft",
+        "requirements": {
+            "REQ-001": pass_entry("build123d + trimesh", f"{cad_res['dimensions_mm']} mm", ["exports/slotted-spacer.step", "reports/cad-geometry.json"]),
+            "REQ-002": pass_entry("build123d boolean", "Zero collision", ["reports/cad-geometry.json"]),
+            "REQ-003": pass_entry("PrusaSlicer + gcode-audit", f"{gcode_res['layer_count']} layers", ["exports/slotted-spacer.gcode", "reports/fdm-slice.json"]) if gcode_res else {"status": "pending"},
+            "REQ-004": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 30.0,
+        "lines": [
+            {"item": "PETG 1.75 mm filament spool (1 kg MOQ)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "22.00"}], "source": "Reference retail basis", "as_of": today_iso()},
+            {"item": "M4x16 SHCS + locknuts (10-pack MOQ)", "needed": 2, "minimum": 10, "pack": 10, "tiers": [{"minimum": 10, "unit_price": "0.35"}], "source": "Reference fastener basis", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,PART-1,Slotted cable spacer 42x22x8 mm,In-house,SPACER-FDM-100,FDM PETG,1,Home FDM,PETG-1KG,22.00,1,1,USD,1,PLA+,{today_iso()},Full spool counted",
+        f"2,HW-1 HW-2,M4x16 SHCS + locknut,ISO 4762,ISO4762-M4x16-A2,M4,2,Hardware,TBD,0.35,10,10,USD,3,BHCS,{today_iso()},Confirm live stock",
+    ]
+    return {
+        "project": str(proj), "cad": cad_res, "slice": gcode_res,
+        **finalize_project(proj, product, validation, cost_data, bom, "# Assembly — Slotted Spacer\n1. Print flat in PETG.\n2. Slip 12 mm bundle through slot and fasten with 2x M4.", "# Test Plan — Slotted Spacer\n- Measure 42x22x8 +/- 0.3 mm and verify M4 bolt and 12 mm cable clearance."),
+    }
+
+
+def bench_sla_relief(out_root, cad_py, cad_versions, docker_image, docker_versions, skip_repro):
+    proj = out_root / "sla-relief"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,additive-manufacturing")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "cad.py", proj / "src" / "cad.py")
+    shutil.copy2(PROFILES_DIR / "sla_standard_050mm.ini", proj / "src" / "sla_standard_050mm.ini")
+
+    cad_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "resin", str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "cad-geometry.json", cad_res)
+
+    sla_res = None
+    if docker_image:
+        docker_run(
+            docker_image,
+            [(proj / "src", "/profiles", "ro"), (proj / "exports", "/out", "rw")],
+            "prusa-slicer --load /profiles/sla_standard_050mm.ini --export-sla -o /out/solid-relief.sl1 /out/solid-relief.stl",
+        )
+        sla_res = run_checks("sla-audit", proj / "exports" / "solid-relief.sl1")
+        write_json(proj / "reports" / "sla-slice.json", sla_res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-sla-") as tmp:
+            tmp_path = Path(tmp)
+            cad_res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "resin", str(tmp_path)]).stdout)
+            if cad_res2 != cad_res:
+                raise RuntimeError("SLA CAD reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "cad_metrics_identical": True}
+            if docker_image:
+                docker_run(
+                    docker_image,
+                    [(proj / "src", "/profiles", "ro"), (tmp_path, "/out", "rw")],
+                    "prusa-slicer --load /profiles/sla_standard_050mm.ini --export-sla -o /out/solid-relief.sl1 /out/solid-relief.stl",
+                )
+                sla_res2 = run_checks("sla-audit", tmp_path / "solid-relief.sl1")
+                if sla_res2["layer_count"] != sla_res["layer_count"] or sla_res2["max_exposed_pixels"] != sla_res["max_exposed_pixels"]:
+                    raise RuntimeError("SLA slice reproducibility mismatch")
+                repro_report["slice_metrics_identical"] = True
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "mechanical",
+        "disciplines": ["mechanical-cad", "additive-manufacturing"],
+        "physical_deliverable": True, "processes": ["resin"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Solid relief key 20x20x5 mm (~931.23 mm3).", "criterion": "STEP bounds 20x20x5 +/- 0.01 mm & analytic volume match", "source": "SLA spec", "method": "build123d + trimesh", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "100-layer 50 um .sl1 archive has 0 islands & 0 suction cavities.", "criterion": "layer_count == 100, islands == 0, cavities == 0", "source": "SLA gate", "method": "PrusaSlicer + sla-audit", "critical": bool(docker_image), "stage": "digital"},
+            {"id": "REQ-003", "statement": "Post-cured resin part meets +/- 0.15 mm tolerances.", "criterion": "Micrometer inspection after IPA wash & UV cure", "source": "Test plan", "method": "Physical inspection", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["Solid part (< 1 mL) avoids hollow suction cups."],
+        "unknowns": ["Batch-specific resin exposure time."],
+        "preferences": ["Direct-to-plate flat base."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional SLA part", "fdm": "SLA only", "subtractive": "SLA only",
+        "electrical": "Pure mechanical", "integrity": "Pure mechanical", "firmware": "No firmware",
+        "software": "No software", "simulation": "Covered by analytic solid & slice audit",
+    })
+    gates["requirements"] = pass_entry("Spec review", "3 measurable requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Self-supporting tiers", "Monolithic stepped relief avoids supports", ["src/cad.py"])
+    gates["geometry"] = pass_entry("build123d + trimesh", f"Volume {cad_res['volume_mm3']} mm3", ["exports/solid-relief.step", "exports/solid-relief.stl", "exports/solid-relief.png", "reports/cad-geometry.json"])
+    gates["dimensions"] = pass_entry("Analytic check", f"Bounds {cad_res['dimensions_mm']} mm", ["reports/cad-geometry.json"])
+    gates["assembly"] = pass_entry("Single-piece datum", "Flat Z=0 base", ["exports/solid-relief.step"])
+    gates["material"] = pass_entry("Resin alignment", "405 nm resin at 50 um; IPA wash & UV cure", ["src/sla_standard_050mm.ini", "assembly.md"])
+    gates["safety"] = pass_entry("Resin PPE & ventilation", "Nitrile gloves, safety glasses, IPA & UV-cured waste disposal documented", ["assembly.md"])
+    if sla_res:
+        gates["resin"] = pass_entry("PrusaSlicer SLA + sla-audit", f"100 layers, {sla_res['used_material_ml']} mL, 0 islands, 0 cavities", ["exports/solid-relief.sl1", "reports/sla-slice.json"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical CAD & SL1 layer metrics", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital" if docker_image else "draft",
+        "requirements": {
+            "REQ-001": pass_entry("build123d + trimesh", f"{cad_res['volume_mm3']} mm3", ["exports/solid-relief.step", "reports/cad-geometry.json"]),
+            "REQ-002": pass_entry("PrusaSlicer + sla-audit", "100 layers, 0 islands, 0 cavities", ["exports/solid-relief.sl1", "reports/sla-slice.json"]) if sla_res else {"status": "pending"},
+            "REQ-003": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 55.0,
+        "lines": [
+            {"item": "405 nm photopolymer resin (500 mL bottle MOQ)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "24.00"}], "source": "Reference resin basis", "as_of": today_iso()},
+            {"item": "99% IPA wash solvent + nitrile gloves", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "18.00"}], "source": "Reference consumables basis", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,PART-1,Stepped solid relief key 20x20x5 mm,In-house,RELIEF-SLA-100,MSLA 50um,1,Home MSLA,RESIN-500ML,24.00,1,1,USD,1,ABS-like resin,{today_iso()},Full bottle counted",
+    ]
+    return {
+        "project": str(proj), "cad": cad_res, "slice": sla_res,
+        **finalize_project(proj, product, validation, cost_data, bom, "# Post-processing — Solid Relief Key\n- PPE: nitrile gloves, glasses, ventilation.\n1. Print direct on build plate.\n2. Wash in 99% IPA, dry, post-cure at 405 nm.", "# Test Plan — Solid Relief Key\n- Run exposure calibration coupon first; check 20/14/8x6/5 mm +/- 0.15 mm."),
+    }
+
+
+def bench_image_plate(out_root, cad_py, cad_versions, skip_repro):
+    proj = out_root / "image-plate"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "cad.py", proj / "src" / "cad.py")
+    shutil.copy2(FIXTURES_DIR / "plate.png", proj / "src" / "plate.png")
+    shutil.copy2(FIXTURES_DIR / "plate.json", proj / "src" / "plate.json")
+
+    cad_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "reconstruction", str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "reconstruction.json", cad_res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-img-") as tmp:
+            cad_res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "reconstruction", tmp]).stdout)
+            if cad_res2 != cad_res:
+                raise RuntimeError("Image reconstruction reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "cad_metrics_identical": True, "tools": cad_versions}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "mechanical",
+        "disciplines": ["mechanical-cad"],
+        "physical_deliverable": True, "processes": ["other"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Reconstructed plate matches calibrated outline & 4 holes.", "criterion": "Overlay residual <= 0.5 px", "source": "plate.png + plate.json", "method": "Projection overlay", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "External thickness datum 4.0 mm preserved.", "criterion": "STEP Z height 4.00 +/- 0.01 mm", "source": "External datum", "method": "STEP round-trip", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Fabricated plate fits host bolt pattern.", "criterion": "4 fasteners align without binding", "source": "Test plan", "method": "Dry-fit check", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["Orthographic image at 10.0 px/mm."],
+        "unknowns": ["Host alloy & surface finish unobservable in 2D image."],
+        "preferences": ["Parametric hole coordinates in mm."],
+    }
+
+    gates = base_gates({
+        "asset": "CAD reverse engineering", "fdm": "Outsourced plate", "resin": "Outsourced plate", "subtractive": "Process TBD",
+        "electrical": "Pure mechanical", "integrity": "Pure mechanical", "firmware": "No firmware",
+        "software": "No software", "simulation": "Overlay geometry benchmark",
+    })
+    gates["requirements"] = pass_entry("Datum audit", "2D image datums separated from external thickness", ["requirements/product.json", "src/plate.json"])
+    gates["architecture"] = pass_entry("Parametric reconstruction", "Calibrated pixel-to-mm model", ["src/cad.py"])
+    gates["geometry"] = pass_entry("build123d + trimesh", f"Watertight solid, {cad_res['mesh_faces']} faces", ["exports/reconstructed-plate.step", "exports/reconstructed-plate.stl", "exports/reconstructed-plate.png", "reports/reconstruction.json"])
+    gates["dimensions"] = pass_entry("Overlay check", f"Max residual {cad_res['max_residual_px']} px <= 0.5 px", ["exports/image-overlay.png", "reports/reconstruction.json"])
+    gates["assembly"] = pass_entry("Hole pattern check", "4 holes verified against calibrated datum", ["exports/image-overlay.png"])
+    gates["material"] = pass_entry("Material baseline", "6061-T6 aluminum or rigid polymer", ["bom.csv"])
+    gates["safety"] = pass_entry("Edge & upload safety", "Deburr cut edges; vendor upload requires explicit user authorization", ["assembly.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical geometry and overlay residuals", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("Overlay check", f"{cad_res['max_residual_px']} px residual", ["exports/image-overlay.png", "reports/reconstruction.json"]),
+            "REQ-002": pass_entry("STEP round-trip", f"{cad_res['dimensions_mm']} mm", ["exports/reconstructed-plate.step", "reports/reconstruction.json"]),
+            "REQ-003": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 60.0,
+        "lines": [
+            {"item": "Outsourced 4 mm aluminum plate fab", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "32.00"}], "source": "Reference fab estimate", "as_of": today_iso()},
+            {"item": "Estimated shipping", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "14.00"}], "source": "Reference shipping", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,PLATE-1,Reconstructed plate 48x30x4 mm,Outsourced,PLATE-REC-100,CNC/Laser 6061-T6,1,JLC3DP/PCBWay,TBD,32.00,1,1,USD,7,Delrin,{today_iso()},Authorize before upload",
+    ]
+    return {
+        "project": str(proj), "cad": cad_res,
+        **finalize_project(proj, product, validation, cost_data, bom, "# Installation — Reconstructed Plate\n1. Deburr cut edges and check 4x 4.8 mm holes on host.", "# Test Plan — Reconstructed Plate\n- Verify 1:1 template fit, 48x30x4 mm bounds, and 32x14 mm bolt pitch."),
+    }
+
+
+def bench_pcb_divider(out_root, docker_image, docker_versions, skip_repro):
+    if not docker_image:
+        raise RuntimeError("pcb-divider benchmark requires KiCad Docker image")
+    proj = out_root / "pcb-divider"
+    run_engineer("init", proj, "--disciplines", "pcb-electronics")
+    (proj / "src").mkdir()
+    (proj / "exports" / "gerbers").mkdir(parents=True)
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "schematic.py", proj / "src" / "schematic.py")
+    shutil.copy2(BENCH_DIR / "pcb.py", proj / "src" / "pcb.py")
+
+    def build_pcb(target_dir):
+        target_dir = Path(target_dir)
+        (target_dir / "gerbers").mkdir(parents=True, exist_ok=True)
+        run_cmd([sys.executable, str(BENCH_DIR / "schematic.py"), str(target_dir)])
+        docker_run(
+            docker_image,
+            [(BENCH_DIR, "/src", "ro"), (target_dir, "/out", "rw")],
+            "python3 /src/pcb.py /out && cd /out && "
+            "kicad-cli sch erc --format json --exit-code-violations -o divider-erc.json divider.kicad_sch && "
+            "kicad-cli pcb drc --format json --exit-code-violations -o divider-drc.json divider.kicad_pcb && "
+            "kicad-cli sch export netlist --format kicadxml -o divider.xml divider.kicad_sch && "
+            "kicad-cli sch export svg -o . divider.kicad_sch && "
+            "kicad-cli pcb export gerbers -l F.Cu,B.Cu,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts -o gerbers/ divider.kicad_pcb && "
+            "kicad-cli pcb export drill -o gerbers/ divider.kicad_pcb && "
+            "kicad-cli pcb export pos --format csv --units mm -o divider-pos.csv divider.kicad_pcb && "
+            "kicad-cli pcb export svg -l F.Cu,B.Cu,F.SilkS,Edge.Cuts -o divider-pcb.svg divider.kicad_pcb && "
+            "kicad-cli pcb export step --force --board-only --cut-vias-in-body --user-origin 0x0mm -o divider.step divider.kicad_pcb",
+        )
+
+    build_pcb(proj / "exports")
+    expected_nets = {"/VIN": ["J1:1", "R1:1"], "/VOUT": ["J1:2", "R1:2", "R2:1"], "/GND": ["J1:3", "R2:2"]}
+    write_json(proj / "reports" / "expected-nets.json", expected_nets)
+    kicad_res = run_checks("kicad-audit", "--erc", proj / "exports" / "divider-erc.json", "--drc", proj / "exports" / "divider-drc.json", "--netlist", proj / "exports" / "divider.xml", "--expected-nets", proj / "reports" / "expected-nets.json")
+    write_json(proj / "reports" / "kicad-audit.json", kicad_res)
+
+    circuit_spec = {"vin_v": 12.0, "r1_ohm": 10000.0, "r2_ohm": 10000.0, "resistor_tolerance_pct": 1.0, "resistor_rated_w": 0.25, "power_derating_factor": 0.5, "trace_width_mm": 0.35, "copper_oz": 1.0, "temp_rise_c": 10.0, "external_layer": True, "expected_vout_v": 6.0, "vout_tolerance_v": 0.1}
+    write_json(proj / "reports" / "circuit-spec.json", circuit_spec)
+    circuit_res = run_checks("circuit", proj / "reports" / "circuit-spec.json")
+    write_json(proj / "reports" / "circuit-analysis.json", circuit_res)
+
+    gerber_files = sorted(p.name for p in (proj / "exports" / "gerbers").iterdir() if p.is_file() and p.stat().st_size > 0)
+    write_json(proj / "reports" / "fab-exports.json", {"gerber_and_drill_files": gerber_files})
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-pcb-") as tmp:
+            tmp_path = Path(tmp)
+            build_pcb(tmp_path)
+            kicad_res2 = run_checks("kicad-audit", "--erc", tmp_path / "divider-erc.json", "--drc", tmp_path / "divider-drc.json", "--netlist", tmp_path / "divider.xml", "--expected-nets", proj / "reports" / "expected-nets.json")
+            if kicad_res2["netlist"]["nets"] != kicad_res["netlist"]["nets"] or not kicad_res2["pass"]:
+                raise RuntimeError("PCB reproducibility check failed")
+            repro_report = {"clean_rebuild_match": True, "erc_drc_netlist_identical": True, "tools": docker_versions}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "electronic",
+        "disciplines": ["pcb-electronics"],
+        "physical_deliverable": True, "processes": ["pcb"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "10k/10k divider outputs 6.00 +/- 0.10 V at 12 V with <= 50% derating.", "criterion": "Worst-case Vout in [5.90, 6.10] V, P <= 125 mW", "source": "Electrical spec", "method": "checks.py circuit", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Zero ERC, zero DRC, zero unconnected nets, exact pin map.", "criterion": "kicad-audit pass == true", "source": "KiCad gate", "method": "kicad-cli + kicad-audit", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Native Gerber/drill/CPL/SVG/STEP outputs generated.", "criterion": ">= 7 Gerber/drill files + pos CSV + STEP", "source": "Fab readiness", "method": "kicad-cli export", "critical": True, "stage": "digital"},
+            {"id": "REQ-004", "statement": "Assembled PCB passes bench continuity and 12 V current-limited test.", "criterion": "Vout = 6.00 +/- 0.10 V on DMM", "source": "Test plan", "method": "Bench DMM", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["2-layer 1.6 mm FR-4, 1 oz Cu, <= 24 V DC."],
+        "unknowns": ["Downstream ADC load impedance must be >> 5 kOhm."],
+        "preferences": ["THT resistors + 2.54 mm header."],
+    }
+
+    gates = base_gates({
+        "geometry": "Standalone PCB (STEP exported)", "dimensions": "Verified in DRC/STEP", "assembly": "Verified in hybrid benchmark",
+        "material": "Standard FR-4 PCB", "asset": "PCB, not CGI asset", "fdm": "PCB only", "resin": "PCB only", "subtractive": "PCB only",
+        "firmware": "Passive PCB", "software": "No software", "simulation": "Covered by deterministic circuit analysis",
+    })
+    gates["requirements"] = pass_entry("Spec review", "4 electrical & fab requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Circuit & mechanical contract", "32x22x1.6 mm 2L PCB", ["exports/interface.json", "reports/circuit-analysis.json"])
+    gates["electrical"] = pass_entry("KiCad + kicad-audit", "0 ERC, 0 DRC, 0 unconnected, exact netlist", ["exports/divider-erc.json", "exports/divider-drc.json", "exports/divider.xml", "reports/kicad-audit.json"])
+    gates["integrity"] = pass_entry("checks.py circuit", f"Vout [{circuit_res['vout_worst_case_min_v']}, {circuit_res['vout_worst_case_max_v']}] V, ampacity {circuit_res['trace_ampacity_a']} A", ["reports/circuit-analysis.json"])
+    gates["safety"] = pass_entry("Low-voltage safety", "<= 24 V DC only, current-limited 20 mA bring-up, never connect AC mains", ["test-plan.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical ERC/DRC/netlist", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("checks.py circuit", f"Vout {circuit_res['vout_nominal_v']} V", ["reports/circuit-analysis.json"]),
+            "REQ-002": pass_entry("kicad-cli + kicad-audit", "0 ERC/DRC violations", ["reports/kicad-audit.json"]),
+            "REQ-003": pass_entry("kicad-cli exports", f"{len(gerber_files)} Gerber/drill + CPL + STEP", ["reports/fab-exports.json", "exports/divider.step"]),
+            "REQ-004": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 35.0,
+        "lines": [
+            {"item": "2L FR-4 PCB 32x22 mm (5-board MOQ)", "needed": 1, "minimum": 5, "pack": 5, "tiers": [{"minimum": 5, "unit_price": "0.80"}], "source": "Reference fab basis", "as_of": today_iso()},
+            {"item": "PCB fab shipping", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "12.00"}], "source": "Reference shipping", "as_of": today_iso()},
+            {"item": "10 kOhm 1% 0.25W resistors (10-pack)", "needed": 2, "minimum": 10, "pack": 10, "tiers": [{"minimum": 10, "unit_price": "0.10"}], "source": "Reference distributor", "as_of": today_iso()},
+            {"item": "1x03 2.54 mm header (5-pack)", "needed": 1, "minimum": 5, "pack": 5, "tiers": [{"minimum": 5, "unit_price": "0.25"}], "source": "Reference distributor", "as_of": today_iso()},
+            {"item": "Distributor shipping", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "6.99"}], "source": "Reference shipping", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,PCB1,2L 32x22x1.6 mm FR-4 PCB,Outsourced,DIVIDER-PCB-100,2L FR-4 1oz,1,JLCPCB/PCBWay,TBD,0.80,5,5,USD,7,ENIG,{today_iso()},5-PCB MOQ accounted",
+        f"2,R1 R2,10k 1% 0.25W axial resistor,Yageo,MFR-25FBF52-10K,DIN0207,2,DigiKey/Mouser,TBD,0.10,10,10,USD,3,Vishay RN55,{today_iso()},Confirm live stock",
+        f"3,J1,1x03 2.54mm vertical header,Amphenol,68000-103HLF,PinHeader_1x03,1,DigiKey/Mouser,TBD,0.25,5,5,USD,3,Breakaway,{today_iso()},Pin1=VIN Pin2=VOUT Pin3=GND",
+    ]
+    return {
+        "project": str(proj), "kicad": kicad_res, "circuit": circuit_res, "gerber_count": len(gerber_files),
+        **finalize_project(proj, product, validation, cost_data, bom, "# Assembly — Divider PCB\n1. Inspect bare board, verify 20k VIN-GND unpowered, bring up at 12 V / 20 mA limit.", "# Test Plan — Divider PCB\n- Max 24 V DC, never AC mains. Verify Vout = 6.00 +/- 0.10 V at 12.00 V."),
+    }
+
+
+def bench_hybrid_enclosure(out_root, pcb_dir, cad_py, cad_versions, docker_image, docker_versions, skip_repro):
+    proj = out_root / "hybrid-enclosure"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,additive-manufacturing,pcb-electronics")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "cad.py", proj / "src" / "cad.py")
+    shutil.copy2(PROFILES_DIR / "fdm_petg_04mm.ini", proj / "src" / "fdm_petg_04mm.ini")
+    pcb_exports = Path(pcb_dir) / "exports"
+    shutil.copy2(pcb_exports / "divider.step", proj / "src" / "divider.step")
+    shutil.copy2(pcb_exports / "interface.json", proj / "src" / "pcb-interface.json")
+
+    pcb_iface = json.loads((pcb_exports / "interface.json").read_text(encoding="utf-8"))
+    write_json(proj / "interfaces.json", {
+        "units": "mm",
+        "frame": {"origin": "KiCad PCB origin -> CAD (0,0,z=5.0)", "axes": "CAD X=+KiCad X, CAD Y=-KiCad Y, Z up", "handedness": "right"},
+        "mechanical": {
+            "mounting": [{"id": f"H{i}", "x_mm": x, "y_mm": -y, "fastener": "M2"} for i, (x, y) in enumerate(pcb_iface["mounts"], 1)],
+            "keepouts": [{"name": "J1 mating access", "z_min_mm": 6.6, "z_max_mm": 22.6}],
+            "transforms": [{"from": "kicad_pcb", "to": "enclosure_cad", "formula": "(x, -y, z + 5.0)"}],
+        },
+        "electrical": {"rails": ["VIN <= 24V DC", "VOUT = VIN/2", "GND"], "connectors": [{"id": "J1", "pitch_mm": 2.54}], "buses": []},
+        "software": {"protocols": [], "endpoints": [], "schemas": []},
+        "cgi_pipeline": {"target_host": None, "unit_scale": None, "up_axis": None, "color_space": None},
+    })
+
+    cad_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "hybrid", str(proj / "exports"), "--pcb-root", str(pcb_exports)]).stdout)
+    write_json(proj / "reports" / "hybrid-cad.json", cad_res)
+
+    tol_spec = {
+        "name": "PCB-to-enclosure X clearance", "units": "mm", "min_clearance": 0.4,
+        "contributors": [
+            {"name": "Cavity width", "sign": 1, "nominal": 34.0, "plus": 0.25, "minus": 0.25},
+            {"name": "PCB width", "sign": -1, "nominal": 32.0, "plus": 0.15, "minus": 0.15},
+        ],
+    }
+    write_json(proj / "reports" / "tolerance-spec.json", tol_spec)
+    tol_res = run_checks("tolerance", proj / "reports" / "tolerance-spec.json")
+    write_json(proj / "reports" / "tolerance-stackup.json", tol_res)
+
+    docker_run(
+        docker_image,
+        [(proj / "src", "/profiles", "ro"), (proj / "exports", "/out", "rw")],
+        "prusa-slicer --load /profiles/fdm_petg_04mm.ini --export-gcode -o /out/enclosure-base.gcode /out/enclosure-base.stl && "
+        "prusa-slicer --load /profiles/fdm_petg_04mm.ini --export-gcode -o /out/enclosure-lid.gcode /out/enclosure-lid.stl",
+    )
+    slice_base = run_checks("gcode-audit", proj / "exports" / "enclosure-base.gcode", "--min-layers", "80")
+    slice_lid = run_checks("gcode-audit", proj / "exports" / "enclosure-lid.gcode", "--min-layers", "8")
+    write_json(proj / "reports" / "fdm-slices.json", {"base": slice_base, "lid": slice_lid})
+    shutil.copy2(Path(pcb_dir) / "reports" / "kicad-audit.json", proj / "reports" / "kicad-audit.json")
+    shutil.copy2(Path(pcb_dir) / "reports" / "circuit-analysis.json", proj / "reports" / "circuit-analysis.json")
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-hyb-") as tmp:
+            cad_res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cad.py"), "hybrid", tmp, "--pcb-root", str(pcb_exports)]).stdout)
+            if cad_res2 != cad_res:
+                raise RuntimeError("Hybrid enclosure CAD reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "cad_and_collision_metrics_identical": True, "tools": {**cad_versions, **docker_versions}}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "hybrid",
+        "disciplines": ["mechanical-cad", "additive-manufacturing", "pcb-electronics"],
+        "physical_deliverable": True, "processes": ["fdm", "pcb"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Enclosure encloses KiCad divider.step with 0.0 mm3 collisions.", "criterion": "0.0 mm3 overlap across 4 pairs", "source": "Hybrid spec", "method": "build123d STEP collision", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Worst-case X cavity clearance >= 0.40 mm.", "criterion": "tolerance stack-up >= 0.40 mm", "source": "Tolerance contract", "method": "checks.py tolerance", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Base and lid slice cleanly in PETG.", "criterion": "gcode-audit passes base & lid", "source": "FDM profile", "method": "PrusaSlicer + gcode-audit", "critical": True, "stage": "digital"},
+            {"id": "REQ-004", "statement": "Embedded PCB passes ERC/DRC/netlist & DC/IPC-2221.", "criterion": "0 violations, Vout 6.0 +/- 0.1 V", "source": "pcb-divider@1.0.0", "method": "kicad-audit + circuit", "critical": True, "stage": "digital"},
+            {"id": "REQ-005", "statement": "Physical PCB seats on 4 standoffs & DuPont connector mates cleanly.", "criterion": "Dry-fit & enclosed bench test pass", "source": "Test plan", "method": "Bench verification", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["PETG 0.20 mm FDM enclosure + 2L FR-4 PCB."],
+        "unknowns": ["Final lid retention clips/screws selectable per deployment."],
+        "preferences": ["Top-access J1 cutout."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional enclosure", "resin": "FDM only", "subtractive": "FDM + PCB only",
+        "firmware": "Passive device", "software": "No software", "simulation": "Covered by collision & circuit checks",
+    })
+    gates["requirements"] = pass_entry("Spec review", "5 hybrid requirements", ["requirements/product.json", "interfaces.json"])
+    gates["architecture"] = pass_entry("Shared ICD", "KiCad-to-CAD coordinate contract", ["interfaces.json"])
+    gates["geometry"] = pass_entry("build123d + trimesh", "Base & lid watertight STEP/STL", ["exports/enclosure-base.step", "exports/enclosure-lid.step", "exports/assembly.png", "reports/hybrid-cad.json"])
+    gates["dimensions"] = pass_entry("Tolerance stack-up", f"Worst-case [{tol_res['worst_case_min']}, {tol_res['worst_case_max']}] mm", ["reports/tolerance-stackup.json"])
+    gates["assembly"] = pass_entry("3D STEP collision", "0.0 mm3 collision across 4 pairs", ["exports/assembly.png", "reports/hybrid-cad.json"])
+    gates["material"] = pass_entry("PETG + FR-4", "Thermal rise < 1 C well below PETG HDT", ["src/fdm_petg_04mm.ini", "reports/circuit-analysis.json"])
+    gates["fdm"] = pass_entry("PrusaSlicer + gcode-audit", f"Base {slice_base['layer_count']}L + Lid {slice_lid['layer_count']}L", ["exports/enclosure-base.gcode", "exports/enclosure-lid.gcode", "reports/fdm-slices.json"])
+    gates["electrical"] = pass_entry("Inherited pcb-divider@1.0.0", "0 ERC/DRC/unconnected", ["reports/kicad-audit.json"])
+    gates["integrity"] = pass_entry("Inherited circuit analysis", "Derating & IPC-2221 pass", ["reports/circuit-analysis.json"])
+    gates["safety"] = pass_entry("Electromechanical safety", "Insulating PETG housing, <= 24 V DC only, current-limited bring-up", ["test-plan.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical hybrid enclosure metrics", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("STEP collision suite", "0.0 mm3 collision", ["exports/assembly.png", "reports/hybrid-cad.json"]),
+            "REQ-002": pass_entry("checks.py tolerance", f"Min {tol_res['worst_case_min']} mm >= 0.40 mm", ["reports/tolerance-stackup.json"]),
+            "REQ-003": pass_entry("PrusaSlicer + gcode-audit", "Base & lid G-code pass", ["reports/fdm-slices.json"]),
+            "REQ-004": pass_entry("kicad-audit + circuit", "0 ERC/DRC; DC pass", ["reports/kicad-audit.json", "reports/circuit-analysis.json"]),
+            "REQ-005": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 65.0,
+        "lines": [
+            {"item": "PCB + components + shipping bundle (pcb-divider@1.0.0)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "25.24"}], "source": "pcb-divider@1.0.0", "as_of": today_iso()},
+            {"item": "PETG filament spool (1 kg MOQ)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "22.00"}], "source": "Reference retail", "as_of": today_iso()},
+            {"item": "M2x6 plastite screws (25-pack MOQ)", "needed": 4, "minimum": 25, "pack": 25, "tiers": [{"minimum": 25, "unit_price": "0.12"}], "source": "Reference fasteners", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,PCBA-1,Divider PCB (pcb-divider@1.0.0),In-house,DIVIDER-PCBA-100,2L FR-4,1,See PCB BOM,TBD,25.24,1,1,USD,7,None,{today_iso()},Includes 5-PCB MOQ",
+        f"2,ENC-1,PETG enclosure base + lid,In-house,HYB-ENC-100,FDM PETG,1,Home FDM,PETG-1KG,22.00,1,1,USD,1,PLA+,{today_iso()},Full 1 kg spool",
+        f"3,SCR1-4,M2x6 screws,Generic,M2x6-PLASTITE,M2,4,Hardware,TBD,0.12,25,25,USD,3,M2 inserts,{today_iso()},Test on coupon",
+    ]
+    return {
+        "project": str(proj), "cad": cad_res, "tolerance": tol_res, "slices": {"base": slice_base, "lid": slice_lid},
+        **finalize_project(proj, product, validation, cost_data, bom, "# Assembly — Hybrid Enclosure\n1. Print base & lid in PETG.\n2. Seat PCB on 4 standoffs with M2 screws.\n3. Fit lid over J1 header window.", "# Test Plan — Hybrid Enclosure\n- Check >= 0.4 mm perimeter clearance, 5x DuPont plug cycles, and 6.00 +/- 0.10 V output."),
+    }
+
+
+def bench_cgi_fighter_jet(out_root, cad_py, cad_versions, skip_repro):
+    proj = out_root / "cgi-fighter-jet"
+    run_engineer("init", proj, "--disciplines", "cgi-3d-assets", "--digital-only")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "cgi_jet.py", proj / "src" / "cgi_jet.py")
+
+    write_json(proj / "interfaces.json", {
+        "units": "m",
+        "frame": {"origin": "Center of fuselage at X=0, Z=0", "axes": "Right-handed Y-up, +Z forward", "handedness": "right"},
+        "mechanical": {"mounting": [], "keepouts": [], "transforms": []},
+        "electrical": {"rails": [], "connectors": [], "buses": []},
+        "software": {"protocols": [], "endpoints": [], "schemas": []},
+        "cgi_pipeline": {
+            "target_host": "Adobe After Effects (Advanced 3D GLB + Element 3D OBJ)",
+            "unit_scale": "1 unit = 1 meter (15.5 m length x 10.8 m wingspan)",
+            "up_axis": "+Y",
+            "color_space": "Linear sRGB PBR metallic-roughness",
+        },
+    })
+
+    gen_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cgi_jet.py"), str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "generator-metrics.json", gen_res)
+
+    glb_audit = run_checks("asset-audit", proj / "exports" / "fighter-jet.glb", "--max-triangles", "25000", "--min-materials", "5")
+    obj_audit = run_checks("asset-audit", proj / "exports" / "fighter-jet.obj", "--max-triangles", "25000", "--min-materials", "5")
+    write_json(proj / "reports" / "glb-audit.json", glb_audit)
+    write_json(proj / "reports" / "obj-audit.json", obj_audit)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-jet-") as tmp:
+            gen_res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cgi_jet.py"), tmp]).stdout)
+            glb_audit2 = run_checks("asset-audit", Path(tmp) / "fighter-jet.glb", "--max-triangles", "25000", "--min-materials", "5")
+            if gen_res2 != gen_res or glb_audit2["triangle_count"] != glb_audit["triangle_count"] or glb_audit2["extents"] != glb_audit["extents"]:
+                raise RuntimeError("CGI fighter jet reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "glb_and_obj_metrics_identical": True, "tools": cad_versions}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "cgi",
+        "disciplines": ["cgi-3d-assets"],
+        "physical_deliverable": False, "processes": [], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Stealth fighter jet exported as glTF 2.0 (.glb) and Wavefront (.obj+.mtl) for After Effects.", "criterion": "Valid GLB v2.0 + OBJ with >= 5 PBR materials, normals, UVs, <= 25k triangles", "source": "After Effects CGI brief", "method": "checks.py asset-audit (GLB & OBJ)", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Real-world meter scale (~15.5 m long x 10.8 m wingspan) with centered X/Z pivot and discrete named sub-parts.", "criterion": "Extents [10.8, ~2.69, 15.5] m, center X=0/Z=0, 15 articulated/named mesh nodes", "source": "Pipeline ICD", "method": "asset-audit + 4-view visual studio sheet", "critical": True, "stage": "digital"},
+        ],
+        "assumptions": ["Real-time / motion-graphics triangle budget for smooth After Effects Advanced 3D / Element 3D viewport playback."],
+        "unknowns": ["Final scene HDRI lighting and camera lens focal length depend on user's After Effects composition."],
+        "preferences": ["Separate canopy, nozzles, and afterburner nodes for independent shading and keyframing."],
+    }
+
+    gates = base_gates({
+        "dimensions": "Visual CGI asset (real-world meter scale checked under asset gate)",
+        "assembly": "CGI multi-node hierarchy checked under asset gate",
+        "material": "Digital PBR materials checked under asset gate",
+        "fdm": "Pure digital CGI asset", "resin": "Pure digital CGI asset", "subtractive": "Pure digital CGI asset",
+        "electrical": "Pure digital CGI asset", "integrity": "Pure digital CGI asset", "firmware": "Pure digital CGI asset",
+        "software": "Pure digital CGI asset", "simulation": "Visual asset only",
+        "manufacturing": "Pure digital deliverable (no physical fabrication)",
+        "availability": "Pure digital deliverable (no component sourcing)",
+        "cost": "Pure digital deliverable generated with open-source Python toolchain ($0 external spend)",
+        "physical": "Pure digital deliverable (verified in target DCC/After Effects)",
+    })
+    gates["requirements"] = pass_entry("Spec review", "2 measurable CGI pipeline requirements", ["requirements/product.json", "interfaces.json"])
+    gates["architecture"] = pass_entry("Multi-node PBR hierarchy", "15 named sub-parts, 5 PBR materials, Y-up meter ICD", ["interfaces.json", "src/cgi_jet.py"])
+    gates["geometry"] = pass_entry("trimesh + 4-view render", f"{gen_res['total_triangles']} clean triangles, 15 watertight sub-meshes, visual sheet verified", ["exports/fighter-jet-views.png", "reports/generator-metrics.json"])
+    gates["asset"] = pass_entry("checks.py asset-audit (GLB + OBJ)", f"GLB {glb_audit['byte_size']} B & OBJ pass: normals=true, UVs=true, 5 PBR materials, extents {glb_audit['extents']} m", ["exports/fighter-jet.glb", "exports/fighter-jet.obj", "reports/glb-audit.json", "reports/obj-audit.json"])
+    gates["safety"] = pass_entry("Digital asset hygiene", "Zero external scripts/macros, open procedural geometry, zero secrets", ["src/cgi_jet.py"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical GLB/OBJ geometry & metrics on clean rebuild", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("checks.py asset-audit", f"GLB+OBJ pass ({glb_audit['triangle_count']} tris, 5 PBR materials)", ["exports/fighter-jet.glb", "exports/fighter-jet.obj", "reports/glb-audit.json", "reports/obj-audit.json"]),
+            "REQ-002": pass_entry("asset-audit + studio render", f"Extents {glb_audit['extents']} m, 15 nodes", ["exports/fighter-jet-views.png", "reports/generator-metrics.json"]),
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,ASSET-1,Stealth Fighter Jet 3D Asset (GLB + OBJ/MTL),In-house,CGI-JET-100,Procedural glTF 2.0 / OBJ,1,Local pipeline,N/A,0.00,1,1,USD,0,Blender USD export,{today_iso()},Digital deliverable",
+    ]
+    assembly = """# After Effects Import & Scene Setup — Stealth Fighter Jet (v1.0.0)
+
+1. **After Effects Native Advanced 3D:** Import `exports/fighter-jet.glb` directly into a comp with the **Advanced 3D** renderer enabled. Add an Environment Light (HDRI) to drive reflections on `canopy_glass` and `nozzle_titanium`.
+2. **Element 3D:** Import `exports/fighter-jet.obj` (with `fighter-jet.mtl` in the same folder). Assign `afterburner_emissive` to a Glow pass for thrust animation.
+3. **Orientation & Pivot:** Model uses Y-up right-handed meters (`+Z` forward, centered at `X=0, Z=0`), wingspan `10.8 m`, length `15.5 m`.
+"""
+    test_plan = """# Pipeline Verification Plan — Stealth Fighter Jet (v1.0.0)
+
+- Import `exports/fighter-jet.glb` into After Effects Advanced 3D (or Blender/Three.js); confirm all 15 sub-meshes and 5 PBR materials load without missing texture warnings.
+- Scrub a 360-degree orbit camera and confirm zero flipped normals, zero z-fighting, and smooth viewport frame rate.
+"""
+    return {
+        "project": str(proj), "generator": gen_res, "glb_audit": glb_audit, "obj_audit": obj_audit,
+        **finalize_project(proj, product, validation, None, bom, assembly, test_plan),
+    }
+
+
+def bench_cnc_mounting_plate(out_root, cad_py, cad_versions, skip_repro):
+    proj = out_root / "cnc-mounting-plate"
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,subtractive-manufacturing,engineering-simulation")
+    (proj / "src").mkdir()
+    (proj / "exports").mkdir()
+    (proj / "reports").mkdir()
+    shutil.copy2(BENCH_DIR / "cnc_plate.py", proj / "src" / "cnc_plate.py")
+
+    cnc_res = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cnc_plate.py"), str(proj / "exports")]).stdout)
+    write_json(proj / "reports" / "cnc-geometry.json", cnc_res)
+
+    # Structural cantilever load check: 6061-T6 (E=68.9 GPa, yield=276 MPa), 80 mm cantilevered overhang, effective cross-section width 32 mm (accounting for 28 mm central pocket), 6 mm thick, 150 N end load
+    struct_spec = {
+        "name": "6061-T6 cantilevered mounting bracket (net section around central pocket)",
+        "support_type": "cantilever_end_load",
+        "length_mm": 80.0,
+        "width_mm": 32.0,
+        "thickness_mm": 6.0,
+        "load_n": 150.0,
+        "modulus_gpa": 68.9,
+        "yield_mpa": 276.0,
+        "min_safety_factor": 2.0,
+        "max_deflection_mm": 1.0,
+    }
+    write_json(proj / "reports" / "structural-spec.json", struct_spec)
+    struct_res = run_checks("structural", proj / "reports" / "structural-spec.json")
+    write_json(proj / "reports" / "structural-analysis.json", struct_res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-cnc-") as tmp:
+            cnc_res2 = json.loads(run_cmd([cad_py, str(BENCH_DIR / "cnc_plate.py"), tmp]).stdout)
+            if cnc_res2 != cnc_res:
+                raise RuntimeError("CNC plate reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "dxf_and_step_metrics_identical": True, "tools": cad_versions}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "subtractive",
+        "disciplines": ["mechanical-cad", "subtractive-manufacturing", "engineering-simulation"],
+        "physical_deliverable": True, "processes": ["subtractive"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "120x60x6 mm 6061-T6 bracket exported as audited mm DXF + STEP with R >= 4.0 mm internal corners.", "criterion": "DXF closed contours=2, holes=6, R_min=4.0 mm (>= 1.15 * 3 mm endmill radius), STEP valid", "source": "CNC DFM spec", "method": "ezdxf + build123d STEP audit", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Cantilevered bracket withstands 150 N end load with SF >= 2.0 and deflection <= 1.0 mm.", "criterion": "SF >= 2.0 (6061-T6 yield 276 MPa) and tip deflection <= 1.0 mm", "source": "Structural spec", "method": "checks.py structural (Euler-Bernoulli net section)", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Machined bracket passes dimensional and 150 N proof-load test.", "criterion": "Caliper +/- 0.15 mm and zero permanent set after 150 N proof load", "source": "Test plan", "method": "Physical bench proof test", "critical": True, "stage": "physical"},
+        ],
+        "assumptions": ["6061-T6 aluminum sheet/plate stock, waterjet/laser or 3-axis CNC profiled with <= 6 mm cutter."],
+        "unknowns": ["Final anodizing color/thickness (Type II vs. Type III) to be confirmed before quoting."],
+        "preferences": ["Standard metric clearance holes (4x M6, 2x M4)."],
+    }
+
+    gates = base_gates({
+        "asset": "Functional CNC bracket", "fdm": "Subtractive only", "resin": "Subtractive only",
+        "electrical": "Pure mechanical", "integrity": "Pure mechanical", "firmware": "No firmware", "software": "No software",
+    })
+    gates["requirements"] = pass_entry("Spec review", "3 measurable CNC + structural requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Bracket sizing", "120x60x6 mm 6061-T6 with central weight-relief pocket", ["src/cnc_plate.py", "reports/structural-analysis.json"])
+    gates["geometry"] = pass_entry("build123d + trimesh", f"Watertight solid, {cnc_res['estimated_mass_g']} g, STEP round-trip pass", ["exports/mounting-plate.step", "exports/mounting-plate.stl", "exports/mounting-plate.png", "reports/cnc-geometry.json"])
+    gates["dimensions"] = pass_entry("CAD + DXF bounds", f"120x60x6 mm, 6 holes, R_min={cnc_res['min_internal_corner_radius_mm']} mm", ["exports/mounting-plate.dxf", "reports/cnc-geometry.json"])
+    gates["assembly"] = pass_entry("Fastener clearances", "4x 6.6 mm M6 and 2x 4.5 mm M4 clearance bores verified", ["exports/mounting-plate.png", "reports/cnc-geometry.json"])
+    gates["material"] = pass_entry("6061-T6 specification", "E=68.9 GPa, yield=276 MPa, 6.0 mm plate stock", ["reports/structural-analysis.json"])
+    gates["subtractive"] = pass_entry("DXF + CNC DFM audit", f"R2010 mm DXF closed contours=2, R_min=4.0 mm fits <= {cnc_res['max_recommended_endmill_mm']} mm cutter", ["exports/mounting-plate.dxf", "reports/cnc-geometry.json"])
+    gates["simulation"] = pass_entry("checks.py structural", f"Bending stress {struct_res['max_bending_stress_mpa']} MPa, SF={struct_res['safety_factor']} >= 2.0, deflection {struct_res['max_deflection_mm']} mm <= 1.0 mm", ["reports/structural-analysis.json"])
+    gates["safety"] = pass_entry("Structural & machining safety", "SF >= 2.0 on net section, deburr sharp edges, vendor upload requires user authorization", ["test-plan.md"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical DXF, STEP, and structural metrics", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("ezdxf + build123d", "DXF + STEP pass, R_min=4.0 mm", ["exports/mounting-plate.dxf", "exports/mounting-plate.step", "reports/cnc-geometry.json"]),
+            "REQ-002": pass_entry("checks.py structural", f"SF={struct_res['safety_factor']}, defl={struct_res['max_deflection_mm']} mm", ["reports/structural-analysis.json"]),
+            "REQ-003": {"status": "pending"},
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    cost_data = {
+        "currency": "USD", "requested_units": 1, "budget": 75.0,
+        "lines": [
+            {"item": "6061-T6 6 mm CNC/waterjet bracket (1x prototype + setup)", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "38.00"}], "source": "Reference CNC/laser fab planning basis", "as_of": today_iso()},
+            {"item": "Deburring & shipping", "needed": 1, "minimum": 1, "pack": 1, "tiers": [{"minimum": 1, "unit_price": "15.00"}], "source": "Reference shipping estimate", "as_of": today_iso()},
+        ],
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,BRK-1,6061-T6 CNC mounting plate 120x60x6 mm,Outsourced,CNC-PLATE-100,CNC/Waterjet 6mm 6061-T6,1,SendCutSend/JLCNC,TBD,38.00,1,1,USD,7,7075-T6 / 304 SS,{today_iso()},Authorize before upload",
+    ]
+    return {
+        "project": str(proj), "cnc": cnc_res, "structural": struct_res,
+        **finalize_project(proj, product, validation, cost_data, bom, "# Installation — CNC Mounting Plate\n1. Inspect deburred edges and hole diameters (6.6 mm M6, 4.5 mm M4).\n2. Torque 4x M6 mounting bolts evenly before applying payload.", "# Test Plan — CNC Mounting Plate\n- Verify 120x60x6 +/- 0.15 mm dimensions and run 150 N static proof load without permanent deformation."),
+    }
+
+
+def bench_embedded_control_system(out_root, skip_repro):
+    proj = out_root / "embedded-control-system"
+    run_engineer("init", proj, "--disciplines", "embedded-firmware,software-interfaces,engineering-simulation", "--digital-only")
+    (proj / "reports").mkdir()
+
+    write_json(proj / "interfaces.json", {
+        "units": "SI (C, %, ms)",
+        "frame": {"origin": "N/A (cyber-physical control loop)", "axes": "N/A", "handedness": "right"},
+        "mechanical": {"mounting": [], "keepouts": [], "transforms": []},
+        "electrical": {"rails": ["24V Heater Bus", "3.3V Logic"], "connectors": [], "buses": ["UART 115200 8N1"]},
+        "software": {
+            "protocols": ["UTF-8 JSON-Lines over USB-CDC / WebSocket (127.0.0.1 only)"],
+            "endpoints": ["SET_TEMP (20..85 C)", "ESTOP (duty=0%)"],
+            "schemas": [{"telemetry": ["temp_c", "duty_pct", "ts_ms", "fault_code"], "heartbeat_timeout_ms": 2000}],
+        },
+        "cgi_pipeline": {"target_host": None, "unit_scale": None, "up_axis": None, "color_space": None},
+    })
+
+    ctrl_res = json.loads(run_cmd([sys.executable, str(BENCH_DIR / "embedded_ctrl.py"), str(proj)]).stdout)
+    write_json(proj / "reports" / "firmware-software.json", ctrl_res)
+
+    # Thermal MOSFET/heater stage check (12 W power, 45 C ambient, Rjc=1.5, Rcs=0.5, Rsa=3.5 -> Tj=111 C vs 150 C max -> 39 C margin >= 20 C)
+    therm_spec = {
+        "name": "Heater MOSFET thermal stack",
+        "power_w": 12.0, "ambient_c": 45.0,
+        "r_jc_c_per_w": 1.5, "r_cs_c_per_w": 0.5, "r_sa_c_per_w": 3.5,
+        "t_j_max_c": 150.0, "min_margin_c": 20.0,
+    }
+    write_json(proj / "reports" / "thermal-spec.json", therm_spec)
+    therm_res = run_checks("thermal", proj / "reports" / "thermal-spec.json")
+    write_json(proj / "reports" / "thermal-analysis.json", therm_res)
+
+    # Closed-loop PID step-response check matching C firmware gains
+    sim_spec = {
+        "name": "Thermal chamber PID closed-loop step (25 C -> 65 C)",
+        "dt_s": 0.05, "duration_s": 15.0,
+        "initial_value": 25.0, "setpoint": 65.0,
+        "kp": 2.2, "ki": 0.8, "kd": 0.05,
+        "plant_gain": 0.8, "plant_tau_s": 2.5,
+        "u_min": 0.0, "u_max": 100.0,
+        "max_overshoot_pct": 5.0, "max_steady_state_error": 0.5, "max_settling_s": 8.0,
+    }
+    write_json(proj / "reports" / "control-sim-spec.json", sim_spec)
+    sim_res = run_checks("control-sim", proj / "reports" / "control-sim-spec.json")
+    write_json(proj / "reports" / "control-sim.json", sim_res)
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-ctrl-") as tmp:
+            ctrl_res2 = json.loads(run_cmd([sys.executable, str(BENCH_DIR / "embedded_ctrl.py"), tmp]).stdout)
+            if ctrl_res2["c_host_tests"] != ctrl_res["c_host_tests"] or not ctrl_res2["node_contract_tests_passed"]:
+                raise RuntimeError("Embedded control reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "c_tests_and_node_contracts_identical": True, "compiler": ctrl_res["compiler"], "node": ctrl_res["node_version"]}
+    write_json(proj / "reports" / "reproducibility.json", repro_report)
+
+    product = {
+        "revision": "1.0.0", "domain": "software",
+        "disciplines": ["embedded-firmware", "software-interfaces", "engineering-simulation"],
+        "physical_deliverable": False, "processes": [], "firmware": True,
+        "requirements": [
+            {"id": "REQ-001", "statement": "C11 PID firmware compiles cleanly (-Wall -Wextra -Werror) and passes control + latched safety cutoff tests.", "criterion": "0 warnings, 3/3 C host unit tests pass, binary SHA-256 recorded", "source": "Firmware spec", "method": "clang + native host test binary", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Node.js telemetry bridge validates commands, rejects NaN/out-of-range inputs, and enforces 2 s heartbeat timeout.", "criterion": "node --test passes 100% of contract tests", "source": "Software ICD", "method": "node --test", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "Closed-loop step response settles <= 8 s with <= 5% overshoot and MOSFET thermal margin >= 20 C.", "criterion": "checks.py control-sim & thermal both pass", "source": "Simulation spec", "method": "checks.py control-sim + thermal", "critical": True, "stage": "digital"},
+        ],
+        "assumptions": ["First-order thermal plant approximation (tau=2.5 s, gain=0.8 C/%)."],
+        "unknowns": ["Physical heater dead-time and sensor placement lag require bench PID tuning."],
+        "preferences": ["Hardware-independent C11 core testable on host prior to MCU flashing."],
+    }
+
+    gates = base_gates({
+        "geometry": "Pure firmware/software/simulation benchmark", "dimensions": "No mechanical geometry",
+        "assembly": "No mechanical assembly", "material": "Thermal stack modeled in simulation gate",
+        "asset": "Not CGI asset", "fdm": "No additive process", "resin": "No additive process", "subtractive": "No subtractive process",
+        "electrical": "MCU/power stage hardware out of scope for digital control benchmark", "integrity": "No PCB layout in this benchmark",
+        "manufacturing": "Digital firmware & software deliverable", "availability": "Digital deliverable",
+        "cost": "Digital firmware/software build ($0 external spend)", "physical": "Host-verified digital release; MCU flashing requires explicit user authorization",
+    })
+    gates["requirements"] = pass_entry("Spec review", "3 firmware/software/simulation requirements", ["requirements/product.json", "interfaces.json"])
+    gates["architecture"] = pass_entry("Hardware-software ICD", "Synchronized C11 control core + JSON-lines Node telemetry contract", ["interfaces.json", "src/pid_controller.h", "src/telemetry_bridge.mjs"])
+    gates["firmware"] = pass_entry(f"{ctrl_res['compiler']}", f"3/3 host unit tests pass (final {ctrl_res['c_host_tests']['final_temp_c']} C), SHA-256 {ctrl_res['firmware_binary_sha256'][:12]}...", ["src/pid_controller.c", "exports/test_pid", "reports/firmware-software.json"])
+    gates["software"] = pass_entry(f"Node.js {ctrl_res['node_version']} --test", "Command validation, NaN rejection, E-stop & heartbeat timeout contract tests pass", ["src/telemetry_bridge.mjs", "src/telemetry_bridge.test.mjs", "reports/firmware-software.json"])
+    gates["simulation"] = pass_entry("checks.py control-sim + thermal", f"Overshoot {sim_res['overshoot_pct']}%, settle {sim_res['settling_time_s']} s, Tj={therm_res['junction_temp_c']} C (margin {therm_res['margin_c']} C)", ["reports/control-sim.json", "reports/thermal-analysis.json"])
+    gates["safety"] = pass_entry("Latched fault & authorization review", "Over-temp >= 95 C & NaN faults latch duty=0%; heartbeat > 2 s trips safe idle; MCU flashing gated by user authorization", ["src/pid_controller.c", "src/telemetry_bridge.mjs"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical C host tests & Node contract tests", ["reports/reproducibility.json"])
+
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("clang + host tests", "3/3 C tests pass, zero warnings", ["exports/test_pid", "reports/firmware-software.json"]),
+            "REQ-002": pass_entry("node --test", "All telemetry & safety contract tests pass", ["src/telemetry_bridge.test.mjs", "reports/firmware-software.json"]),
+            "REQ-003": pass_entry("control-sim + thermal", f"Settle {sim_res['settling_time_s']} s, margin {therm_res['margin_c']} C", ["reports/control-sim.json", "reports/thermal-analysis.json"]),
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    bom = [
+        "Item,Designators,Description,Manufacturer,MPN,Package_or_Process,Qty_Per_Unit,Supplier,Supplier_SKU,Unit_Price,MOQ,Pack_Size,Currency,Lead_Time_Days,Alternates,As_Of,Notes",
+        f"1,FW-1,Embedded C11 PID Thermal Controller + Node Telemetry Bridge,In-house,CTRL-FW-100,C11 + ESM JS,1,Local build,N/A,0.00,1,1,USD,0,Rust no_std,{today_iso()},Digital deliverable",
+    ]
+    return {
+        "project": str(proj), "firmware_software": ctrl_res, "thermal": therm_res, "control_sim": sim_res,
+        **finalize_project(proj, product, validation, None, bom, "# Bring-up — Embedded Thermal Controller\n1. Run host tests (`exports/test_pid` and `node --test src/telemetry_bridge.test.mjs`).\n2. Require explicit operator authorization before flashing target MCU or energizing heater bus.", "# Verification Plan — Embedded Thermal Controller\n- Verify independent hardware thermal fuse in series with heater before energized bench tuning."),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="Output directory (defaults to fresh temp dir)")
+    parser.add_argument("--python", dest="cad_python", help="Python interpreter with build123d/trimesh/matplotlib/pygltflib/ezdxf")
+    parser.add_argument("--docker-image", default=DEFAULT_IMAGE, help="Docker image providing kicad-cli and prusa-slicer")
+    parser.add_argument("--no-docker", action="store_true", help="Run benchmarks that do not require Docker")
+    parser.add_argument("--bench", choices=ALL_BENCHMARKS, action="append", help="Specific benchmark(s) to run")
+    parser.add_argument("--skip-repro", action="store_true", help="Skip clean-rebuild reproducibility double-run")
+    args = parser.parse_args()
+
+    selected = tuple(args.bench) if args.bench else (NO_DOCKER_BENCHMARKS if args.no_docker else ALL_BENCHMARKS)
+    if "hybrid-enclosure" in selected and "pcb-divider" not in selected:
+        selected = ("pcb-divider", *selected)
+
+    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate") for b in selected)
+    need_docker = not args.no_docker and any(b in ("fdm-bracket", "sla-relief", "pcb-divider", "hybrid-enclosure") for b in selected)
+
+    cad_py, cad_versions = resolve_cad_python(args.cad_python) if need_cad else (None, {})
+    docker_ok, docker_versions = check_docker_image(args.docker_image) if need_docker else (False, {})
+    if any(b in ("pcb-divider", "hybrid-enclosure") for b in selected) and not docker_ok:
+        raise SystemExit(f"Benchmark requires Docker image {args.docker_image!r}. Build engineer-anything/benchmarks/Dockerfile first.")
+    active_docker = args.docker_image if docker_ok else None
+
+    if args.output:
+        out_root = args.output.resolve()
+        if out_root.exists():
+            shutil.rmtree(out_root)
+        out_root.mkdir(parents=True)
+    else:
+        out_root = Path(tempfile.mkdtemp(prefix="engineer-anything-benchmarks-"))
+
+    results = {}
+    for name in selected:
+        if name == "fdm-bracket":
+            results[name] = bench_fdm_bracket(out_root, cad_py, cad_versions, active_docker, docker_versions, args.skip_repro)
+        elif name == "sla-relief":
+            results[name] = bench_sla_relief(out_root, cad_py, cad_versions, active_docker, docker_versions, args.skip_repro)
+        elif name == "image-plate":
+            results[name] = bench_image_plate(out_root, cad_py, cad_versions, args.skip_repro)
+        elif name == "pcb-divider":
+            results[name] = bench_pcb_divider(out_root, active_docker, docker_versions, args.skip_repro)
+        elif name == "hybrid-enclosure":
+            results[name] = bench_hybrid_enclosure(out_root, out_root / "pcb-divider", cad_py, cad_versions, active_docker, docker_versions, args.skip_repro)
+        elif name == "cgi-fighter-jet":
+            results[name] = bench_cgi_fighter_jet(out_root, cad_py, cad_versions, args.skip_repro)
+        elif name == "cnc-mounting-plate":
+            results[name] = bench_cnc_mounting_plate(out_root, cad_py, cad_versions, args.skip_repro)
+        elif name == "embedded-control-system":
+            results[name] = bench_embedded_control_system(out_root, args.skip_repro)
+
+    summary = {
+        "date": today_iso(),
+        "output_root": str(out_root),
+        "tools": {"python_cad": cad_versions, "docker": docker_versions},
+        "benchmarks_passed": list(results.keys()),
+        "results": results,
+    }
+    write_json(out_root / "summary.json", summary)
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,70 +1,47 @@
 # Engineering Workflows
 
-This guide walks through how agents execute end-to-end projects across all supported hardware domains.
+Playbooks showing how **EngineerAnything** orchestrates projects across digital, physical, and interdisciplinary domains.
 
-## 1. Mechanical & FDM additive manufacturing
+## 1. CGI & 3D Assets (e.g., Stealth Fighter Jet for After Effects)
 
-1. **Scaffold:** `python3 hardware-engineering/scripts/engineering.py init ./bracket --domain mechanical`
-2. **Specify:** Populate `requirements/product.json` with envelope bounds, fastener sizes, load directions, material (e.g. PETG/ABS/PLA+), and `processes: ["fdm"]`.
-3. **Model parametrically:** Author editable B-rep geometry in `build123d` or `FreeCAD` with named parameters in `mm`. Export neutral `STEP` + watertight `STL`, verify STEP round-trip bounds/volume and `trimesh` watertightness, and run 3D boolean clearance checks against fasteners and mating hardware.
-4. **Slice with a pinned profile:** Store the exact `.ini`/`.3mf` profile under `src/` and slice via `prusa-slicer --load profile.ini --export-gcode`.
-5. **Audit deterministically:**
-   ```bash
-   python3 hardware-engineering/scripts/checks.py gcode-audit exports/part.gcode --min-layers 20
-   python3 hardware-engineering/scripts/checks.py tolerance reports/tolerance-spec.json
-   ```
-6. **Cost, validate, and seal:** Account for full filament spool/hardware pack MOQs in `cost.json`, run `validate`, verify clean-rebuild reproducibility, and generate `manifest.json`.
+1. `python3 engineer-anything/scripts/engineer.py init ./jet --disciplines cgi-3d-assets --digital-only`
+2. Lock target host (`After Effects Advanced 3D` `.glb` / `Element 3D` `.obj`+`.mtl`), Y-up right-handed meters, and pivot in `interfaces.json`.
+3. Generate clean multi-node geometry (`fuselage`, `canopy_glass`, `wings`, `vstabs`, `nozzles`, `afterburners`) with normals, `TEXCOORD_0` UVs, and named PBR metallic-roughness materials (`pygltflib` / `trimesh` / `Blender`).
+4. Audit programmatically via `checks.py asset-audit exports/fighter-jet.glb --max-triangles 25000 --min-materials 5` and inspect a 4-view studio sheet (3/4 hero, top, side, front).
 
-## 2. SLA / MSLA resin printing
+## 2. Mechanical CAD & Additive Manufacturing (FDM / SLA / MSLA)
 
-1. **Design for resin:** Prefer solid geometry for small parts (< 1–2 mL) to avoid peel/suction failures; for hollow parts, include independent drain and air-vent holes.
-2. **Slice with explicit resin profile:** Run `prusa-slicer --load profile.ini --export-sla -o exports/part.sl1 exports/part.stl`.
-3. **Audit every raster layer:**
-   ```bash
-   python3 hardware-engineering/scripts/checks.py sla-audit exports/part.sl1
-   ```
-   `sla-audit` decodes every PNG layer in the `.sl1` archive and verifies:
-   - Exact layer count matches `config.ini`
-   - Zero empty layers
-   - Zero unsupported floating islands (connected components with no exposed pixel directly underneath on the prior layer)
-   - Zero enclosed dark suction-cup cavities
-4. **Document post-processing & PPE:** Include nitrile gloves, ventilation, IPA wash bath, 405 nm post-cure schedule, and UV-cured waste disposal in `assembly.md`.
+1. `python3 engineer-anything/scripts/engineer.py init ./part --disciplines mechanical-cad,additive-manufacturing`
+2. Author editable B-rep CAD (`build123d` / `FreeCAD`), verify STEP round-trip bounds/volume, watertight `STL`, and 3D boolean fastener/mating clearances.
+3. Slice with a version-controlled `.ini`/`.3mf` profile via `PrusaSlicer` or `OrcaSlicer`.
+4. Audit outputs with `checks.py gcode-audit` (FDM) or `checks.py sla-audit` (SLA `.sl1` verifying 0 unsupported islands and 0 enclosed suction cavities).
 
-## 3. Image-guided parametric reconstruction
+## 3. Image-Guided Parametric Reconstruction
 
-1. **Capture datums explicitly:** Record the camera perspective (orthographic vs. perspective), scale reference (`datum_pixels` / `datum_mm`), distortion/occlusion notes, and external measurements (such as part thickness not visible in a top-down photo).
-2. **Build parametric B-rep from calibrated coordinates:** Never trace blind meshes when clean parametric holes, slots, and outlines can be recovered.
-3. **Verify via back-projection overlay:** Project CAD edges back onto the source image, save `exports/image-overlay.png`, and verify maximum pixel and millimeter residuals against the acceptance criterion (e.g., `<= 0.5 px`).
-4. **Segregate inferred features:** Explicitly record unobservable features (material alloy, back-face chamfers, hidden threads) under `unknowns` in `requirements/product.json`.
+1. Record orthographic/perspective assumptions, calibrated `pixels_per_mm` scale datum, and unobservable external dimensions (e.g., thickness) separately.
+2. Build parametric B-rep geometry and project CAD edges back onto the source image, verifying pixel/mm residuals (`<= 0.5 px`).
 
-## 4. Electronics & PCB engineering
+## 4. Subtractive Manufacturing (CNC, Laser, Waterjet & Sheet Metal)
 
-1. **Scaffold:** `python3 hardware-engineering/scripts/engineering.py init ./sensor-board --domain electronic`
-2. **Verify calculations before routing:** Check resistor/regulator power dissipation (derated `<= 50%`), worst-case tolerance transfer functions, capacitor voltage derating, and copper trace current capacity (`checks.py circuit` / IPC-2221). Run `ngspice` for analog filtering, stability, or transient dynamics.
-3. **Author native editable files:** Generate or edit KiCad schematics and layouts via native APIs/CLI (or code-EDA tools like `atopile`/`tscircuit` compiled to KiCad). Keep custom symbol/footprint libraries and library tables version-controlled.
-4. **Run native KiCad verification and exports:**
-   ```bash
-   kicad-cli sch erc --format json --exit-code-violations -o erc.json board.kicad_sch
-   kicad-cli pcb drc --format json --exit-code-violations -o drc.json board.kicad_pcb
-   kicad-cli sch export netlist --format kicadxml -o netlist.xml board.kicad_sch
-   python3 hardware-engineering/scripts/checks.py kicad-audit \
-     --erc erc.json --drc drc.json --netlist netlist.xml --expected-nets expected-nets.json
-   ```
-5. **Generate manufacturing pack:** Export Gerbers (`pcb export gerbers`), Excellon drills (`pcb export drill`), pick-and-place CPL (`pcb export pos`), BOM with real MPNs and approved alternates, SVG/PDF documentation renders, and 3D board `STEP` (`pcb export step`).
-6. **Bench bring-up plan:** Always include unpowered rail-to-GND continuity checks, current-limited initial power-up thresholds, and abort conditions in `assembly.md` and `test-plan.md`.
+1. `python3 engineer-anything/scripts/engineer.py init ./bracket --disciplines mechanical-cad,subtractive-manufacturing,engineering-simulation`
+2. Enforce CNC/laser DFM (`R_corner >= 1.15 * R_endmill`, standard hole sizes, bend relief, kerf).
+3. Export R2010 `mm` `DXF` (`ezdxf`) with closed contours + matching `STEP`, and verify load margins with `checks.py structural`.
 
-## 5. Embedded firmware
+## 5. Electronics & PCB Engineering
 
-1. **Lock hardware contract:** Cross-verify MCU pins, boot-strap resistors, pull-ups, bus addresses, and actuator fail-safe states against the schematic XML netlist.
-2. **Pin toolchain:** Lock SDK/framework/compiler versions in `platformio.ini`, `west.yml`, `idf_component.yml`, or CMake presets.
-3. **Test off-target first:** Separate pure logic/state machines from HAL drivers so host unit tests (`pio test -e native`, `west build -b native_sim`) run deterministically on every change. Simulate peripherals in `Renode` or `Wokwi` where supported and document simulator limits.
-4. **Record binary hashes:** Hash compiled `.elf`/`.bin`/`.hex` outputs into the release manifest. Require explicit user authorization before flashing hardware.
+1. `python3 engineer-anything/scripts/engineer.py init ./board --disciplines pcb-electronics`
+2. Run deterministic DC/derating/IPC-2221 checks (`checks.py circuit`) and SPICE (`ngspice`) before routing.
+3. Author native KiCad schematics/PCBs, assert 0 ERC, 0 DRC, 0 unconnected items, and exact pin-to-net parity via `kicad-cli` + `checks.py kicad-audit`, and export Gerbers, drills, CPL, SVGs, BOM, and 3D board `STEP`.
 
-## 6. Hybrid electromechanical integration
+## 6. Embedded Firmware, Control Software & Simulation
 
-1. **Single authoritative `interfaces.json`:** Define one explicit coordinate transform between PCB coordinates (e.g., KiCad Y-down) and mechanical CAD coordinates (right-handed Y-up, Z-up), including board thickness, standoff heights, mounting hole locations, and connector mating volumes.
-2. **Import actual board `STEP`:** Build the parametric enclosure around the real `kicad-cli pcb export step` solid rather than hand-typed box approximations.
-3. **Run 3D collision & tolerance audits:**
-   - Assert `0.0 mm³` boolean overlap across `board/base`, `components/lid`, `connector mating path/lid`, and `base/lid`.
-   - Run `checks.py tolerance` across the worst-case PCB routing tolerance + enclosure print tolerance.
-4. **Maintain synchronized revisions:** Whenever a connector, mounting hole, or board outline changes, regenerate `divider.step` and `interfaces.json`, rebuild the enclosure, re-run all affected gates, log the ECO in `changelog.md`, and issue a new revision with a fresh `manifest.json`.
+1. `python3 engineer-anything/scripts/engineer.py init ./ctrl --disciplines embedded-firmware,software-interfaces,engineering-simulation`
+2. Lock the hardware-software protocol ICD (`interfaces.json`) including units, command bounds, fault codes, and heartbeat timeouts.
+3. Build hardware-independent C/C++/Rust control cores (`clang -Wall -Wextra -Werror` / `PlatformIO` / `Zephyr`) with automated host unit tests verifying nominal behavior and latched safety cutoffs.
+4. Run closed-loop control & thermal sanity checks (`checks.py control-sim` + `checks.py thermal`) and automated Node.js/Python protocol contract tests (`node --test`).
+
+## 7. Complete Interdisciplinary & Robotic Products
+
+1. `python3 engineer-anything/scripts/engineer.py init ./product --domain full-product` (or `--domain robotics`)
+2. Couple PCB `STEP` + mechanical CAD enclosures/mechanisms + actuator/kinematic sizing + firmware + companion UI through one versioned `interfaces.json`.
+3. Verify 3D B-rep assembly collisions (`0.0 mm³`), worst-case tolerance stack-ups (`checks.py tolerance`), landed MOQ total spend (`engineer.py cost`), clean-rebuild reproducibility, and seal with `engineer.py manifest` + `verify`.

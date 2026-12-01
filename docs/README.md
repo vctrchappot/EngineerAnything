@@ -1,22 +1,22 @@
 # Documentation
 
-Welcome to the documentation for **EngineeringSkills** (`hardware-engineering` and its companion domain skills).
+Welcome to the documentation for **EngineerAnything** (`engineer-anything` and its 10 modular companion domain skills).
 
 ## Guides
 
 | Guide | What it covers |
 | --- | --- |
-| [Installation & Client Sync](installation.md) | Installing and syncing skills into Claude Code, Codex, Antigravity, Cursor, Gemini CLI, and T3 Code; setting up the CAD Python venv, Docker benchmark image, and optional MCP templates |
-| [System Architecture](architecture.md) | Master + supporting skills design, progressive disclosure, Agent Skills spec compliance, 17 quality gates, release states, and authorization boundaries |
-| [Engineering Workflows](workflows.md) | Step-by-step guides for Mechanical (FDM/SLA), Reverse Engineering, Electronics/PCB, Embedded Firmware, Hybrid Assemblies, Costing, and Revisions |
-| [CLI & Utilities Reference](cli-reference.md) | Full reference for `engineering.py`, `checks.py`, and `benchmarks/run.py` commands, flags, schemas, and exit codes |
-| [Toolchain & Registry Guide](toolchain-guide.md) | Capability-based tool registry schema (`tools.json`), promoting tools from documented to verified, and adding new CLI/MCP integrations |
+| [Installation & Client Sync](installation.md) | Syncing all 11 skills into Claude Code, Codex, Antigravity, Cursor, Gemini CLI, and T3 Code; Python CAD/CGI venv, Docker image, and MCP templates |
+| [System Architecture](architecture.md) | 1 master + 10 domain skills topology, multi-discipline decomposition, ICDs (`interfaces.json`), 22 quality gates, release states, and safety boundaries |
+| [Engineering Workflows](workflows.md) | Step-by-step playbooks across CGI/3D (After Effects), Mechanical CAD, FDM/SLA, CNC/Laser, PCBs, Firmware, Control Software, Simulation, Robotics, and Hybrid Products |
+| [CLI & Utilities Reference](cli-reference.md) | Full reference for `engineer.py`, `checks.py` (9 auditors), and `benchmarks/run.py` |
+| [Toolchain & Registry Guide](toolchain-guide.md) | 74-tool capability registry (`tools.json`), verified vs. documented baseline, and promoting new integrations |
 
 ## Package references
 
-- Master skill instructions: [`hardware-engineering/SKILL.md`](../hardware-engineering/SKILL.md)
-- Supporting skills: [`parametric-cad`](../parametric-cad/SKILL.md), [`additive-manufacturing`](../additive-manufacturing/SKILL.md), [`pcb-electronics`](../pcb-electronics/SKILL.md), [`embedded-firmware`](../embedded-firmware/SKILL.md)
-- Domain references: [`mechanical`](../hardware-engineering/references/mechanical.md), [`additive`](../hardware-engineering/references/additive.md), [`electronics`](../hardware-engineering/references/electronics.md), [`costing`](../hardware-engineering/references/costing.md), [`release`](../hardware-engineering/references/release.md), [`toolchain`](../hardware-engineering/references/toolchain.md)
-- Benchmarks: [`hardware-engineering/benchmarks/README.md`](../hardware-engineering/benchmarks/README.md)
-- MCP templates: [`hardware-engineering/assets/mcp/README.md`](../hardware-engineering/assets/mcp/README.md)
+- Master skill: [`engineer-anything/SKILL.md`](../engineer-anything/SKILL.md)
+- Domain skills: [`parametric-cad`](../parametric-cad/SKILL.md), [`cgi-3d-assets`](../cgi-3d-assets/SKILL.md), [`additive-manufacturing`](../additive-manufacturing/SKILL.md), [`subtractive-manufacturing`](../subtractive-manufacturing/SKILL.md), [`pcb-electronics`](../pcb-electronics/SKILL.md), [`embedded-firmware`](../embedded-firmware/SKILL.md), [`software-interfaces`](../software-interfaces/SKILL.md), [`engineering-simulation`](../engineering-simulation/SKILL.md), [`robotics-mechatronics`](../robotics-mechatronics/SKILL.md), [`systems-industrial-design`](../systems-industrial-design/SKILL.md)
+- Technical references: [`mechanical`](../engineer-anything/references/mechanical.md), [`cgi-3d`](../engineer-anything/references/cgi-3d.md), [`additive`](../engineer-anything/references/additive.md), [`subtractive-cnc`](../engineer-anything/references/subtractive-cnc.md), [`electronics`](../engineer-anything/references/electronics.md), [`software-systems`](../engineer-anything/references/software-systems.md), [`simulation`](../engineer-anything/references/simulation.md), [`robotics-mechatronics`](../engineer-anything/references/robotics-mechatronics.md), [`systems-engineering`](../engineer-anything/references/systems-engineering.md), [`costing`](../engineer-anything/references/costing.md), [`release`](../engineer-anything/references/release.md), [`toolchain`](../engineer-anything/references/toolchain.md)
+- Benchmarks: [`engineer-anything/benchmarks/README.md`](../engineer-anything/benchmarks/README.md)
+- MCP templates: [`engineer-anything/assets/mcp/README.md`](../engineer-anything/assets/mcp/README.md)
 - Contributing & tests: [`CONTRIBUTING.md`](../CONTRIBUTING.md)

@@ -1,75 +1,54 @@
 # System Architecture
 
-The **EngineeringSkills** repository follows the [Agent Skills specification](https://agentskills.io/) using a hub-and-spoke progressive-disclosure model.
+**EngineerAnything** follows the [Agent Skills specification](https://agentskills.io/) using a modular, interdisciplinary hub-and-spoke architecture.
 
-## Skill topology
+## Universal skill topology
 
 ```mermaid
 flowchart TD
-    User["User Brief / Sketches / Images / Constraints"] --> Master["hardware-engineering (Master Skill)"]
-    Master -->|"Classify & Specify"| Project["Project Workspace (product.json, interfaces.json, cost.json, validation.json)"]
-    Master -->|"Mechanical / Reverse Eng."| CAD["parametric-cad + references/mechanical.md"]
-    Master -->|"FDM / SLA / MSLA"| AM["additive-manufacturing + references/additive.md"]
-    Master -->|"Circuits / PCB"| PCB["pcb-electronics + references/electronics.md"]
-    Master -->|"MCU Firmware"| FW["embedded-firmware + references/electronics.md"]
-    CAD & AM & PCB & FW --> Checks["Deterministic Verification (scripts/checks.py + Native CLIs)"]
-    Checks --> Gate["Release Gates, Landed Cost & SHA-256 Manifest (scripts/engineering.py)"]
+    User["User Idea / Constraints / References"] --> Master["engineer-anything (Master Orchestrator)"]
+    Master -->|"Decompose Disciplines & Lock ICD"| Workspace["Project Workspace (product.json, interfaces.json, cost.json, validation.json)"]
+    Master --> CAD["parametric-cad"]
+    Master --> CGI["cgi-3d-assets"]
+    Master --> AM["additive-manufacturing"]
+    Master --> CNC["subtractive-manufacturing"]
+    Master --> PCB["pcb-electronics"]
+    Master --> FW["embedded-firmware"]
+    Master --> SW["software-interfaces"]
+    Master --> SIM["engineering-simulation"]
+    Master --> ROB["robotics-mechatronics"]
+    Master --> SYS["systems-industrial-design"]
+    CAD & CGI & AM & CNC & PCB & FW & SW & SIM & ROB & SYS --> Checks["Deterministic Auditors (scripts/checks.py + Native Tools)"]
+    Checks --> Release["22 Quality Gates, Landed Cost & SHA-256 Manifest (scripts/engineer.py)"]
 ```
 
-### Progressive disclosure design
+## Multi-discipline decomposition & shared ICD
 
-- **`SKILL.md` stays concise and operational.** Agents load only the YAML frontmatter (`name`, `description`, `compatibility`) at discovery time, and read `SKILL.md` only when activated.
-- **Deep domain rules live in `references/`.** Mechanical, additive, electronics, costing, release, and toolchain documents are loaded on demand based on project classification (`mechanical`, `electronic`, or `hybrid`).
-- **Deterministic logic lives in `scripts/`.** Structural validation, cost rounding, tolerance stack-ups, circuit derating, KiCad audits, G-code checks, and SLA layer analysis execute as pure Python CLI commands rather than error-prone LLM prose math.
-- **Reusable templates live in `assets/`.** Every new project starts from standardized, schema-checked JSON/CSV/Markdown files.
+Rather than forcing every project into a rigid single-domain box, `requirements/product.json` declares an array of active `disciplines[]` plus `physical_deliverable` (`true` for hardware/hybrid products, `false` for pure digital CGI assets, simulations, or software packages).
 
-## Project directory structure
+All coupled disciplines share a single **Interface Control Document** (`interfaces.json`) covering:
+- **`mechanical`**: origin, right-handed coordinate frame, mounting points, keepouts, KiCad/CAD transforms
+- **`electrical`**: power rails, connectors, communication buses
+- **`software`**: wire protocols, endpoints, telemetry schemas, heartbeat timeouts
+- **`cgi_pipeline`**: target host (e.g., After Effects Advanced 3D / Element 3D / Blender / Unreal), unit scale, up-axis, color space
 
-Running `engineering.py init <project> --domain <domain>` creates a clean baseline:
+## 22 Quality gates & release states
 
-```text
-<project>/
-├── requirements/
-│   └── product.json      # Revision, domain, processes, firmware flag, measurable REQs
-├── interfaces.json       # Shared coordinate frame, mounting points, connector keepouts
-├── cost.json             # Payable cost lines with MOQ, pack size, tiers, shipping, tax
-├── bom.csv               # Canonical Bill of Materials (Manufacturer, MPN, alternates)
-├── assembly.md           # Step-by-step mechanical assembly and electrical bring-up
-├── test-plan.md          # Physical inspection & bench verification plan + stop conditions
-├── changelog.md          # Revision history & engineering change order (ECO) log
-├── validation.json       # Requirement-to-evidence mapping and 17 quality gates
-├── src/                  # Editable native CAD scripts, KiCad files, slicer profiles, firmware
-├── exports/              # Derived STEP, STL, Gerbers, drills, CPL, G-code, SL1, renders
-├── reports/              # Machine-readable JSON verification reports
-└── manifest.json         # Immutable SHA-256 tree seal for release verification
-```
+Enforced deterministically by [`engineer.py validate`](cli-reference.md#validate):
 
-## Quality gates and release states
-
-Every project progresses through five strict release states enforced by [`engineering.py validate`](cli-reference.md#validate):
-
-| State | What it guarantees | Gates required to pass |
+| State | Guarantees | Required passing gates |
 | --- | --- | --- |
-| `draft` | Requirements and scaffold exist; work in progress | None mandatory yet (structure and revision parity still checked) |
-| `digital` | Complete digital engineering, geometry, electrical, and slice checks verified against dated artifacts | `requirements`, `architecture`, domain gates (`geometry`/`dimensions`/`assembly`/`material` and/or `electrical`/`integrity`), active process gates (`fdm`/`resin`/`firmware`), `reproducibility`, plus all `critical` requirements with `stage: "digital"` |
-| `prototype` | Ready to procure and build physical prototypes | All `digital` gates + `manufacturing`, `availability`, `cost`, non-empty `physical_test_plan`, plus `stage: "prototype"` critical requirements |
-| `physical` | Physical prototypes built, measured, and bench-verified | All `prototype` gates + `physical`, plus `stage: "physical"` critical requirements |
-| `production` | Qualified for repeatable small-batch or volume manufacturing | All `physical` gates + `production`, plus `stage: "production"` critical requirements |
+| `draft` | Requirements and scaffold exist | Revision & schema consistency |
+| `digital` | Complete digital design, simulation, asset, firmware/software, and reproducibility checks with dated artifacts | `requirements`, `architecture`, `safety`, `reproducibility`, plus all active discipline/process gates (`geometry`, `dimensions`, `assembly`, `material`, `asset`, `fdm`, `resin`, `subtractive`, `electrical`, `integrity`, `firmware`, `software`, `simulation`) |
+| `prototype` | Ready for physical fabrication & procurement | All `digital` gates + `manufacturing`, `availability`, `cost`, and `physical_test_plan` (physical deliverables) |
+| `physical` | Physical units fabricated, inspected, and bench-tested | All `prototype` gates + `physical` |
+| `production` | Qualified for repeatable release / production | All `physical` gates + `production` |
 
-### Structural integrity safeguards
+Pure digital projects (`physical_deliverable: false`) may explicitly mark `manufacturing`, `availability`, `cost`, and `physical` as `na` with a written rationale.
 
-- Every `pass` gate or requirement must supply a non-empty `method`, `result`, `date`, and at least one existing, non-empty project-relative artifact path.
-- Path traversal (`..`), absolute paths, and symlinks inside project artifacts or release manifests are rejected.
-- Inapplicable gates (e.g., `resin` on an electronics-only PCB) must be explicitly marked `na` with a written rationale (`notes`).
-- Missing price tiers in `cost.json` leave `landed_total` and `budget_met` as `null` rather than silently defaulting to `0`.
+## Safety & authorization boundaries
 
-## Safety and authorization boundaries
-
-1. **No fabricated data:** Never invent datasheet specs, dimensions, supplier stock, vendor quotes, FEA/SPICE results, or physical test observations.
-2. **Digital != Physical:** Rendering, ERC, DRC, and simulation prove only the specific mathematical rules they evaluate — never physical manufacturability or reliability on their own.
-3. **Explicit user authorization required before:**
-   - Purchasing components or materials
-   - Submitting fabrication orders or uploading private designs to external vendors
-   - Connecting to, heating, homing, or running physical 3D printers / CNC machines
-   - Flashing, erasing, or locking MCU firmware/fuses
-4. **Safety interlocks:** Never bypass thermal runaway protection, endstops, current limits, watchdogs, or isolation clearances. Require qualified engineering review whenever failure could cause personal injury or property damage.
+1. **Zero fabricated evidence:** Never invent dimensions, datasheet specs, simulation outputs, supplier stock, quotes, or bench measurements.
+2. **Digital != Physical:** Passing ERC/DRC or a clean visual render never proves physical reliability on its own.
+3. **Explicit user authorization required before:** purchases, fabrication orders, private design uploads, running printers/CNC machines, energizing actuators, or flashing hardware firmware.
+4. **Safety interlocks:** Never bypass thermal, motion, electrical, or watchdog safeguards.

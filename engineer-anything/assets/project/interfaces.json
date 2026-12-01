@@ -1,0 +1,29 @@
+{
+  "units": "mm",
+  "frame": {
+    "origin": "Choose datum",
+    "axes": "Choose signed axes",
+    "handedness": "right"
+  },
+  "mechanical": {
+    "mounting": [],
+    "keepouts": [],
+    "transforms": []
+  },
+  "electrical": {
+    "rails": [],
+    "connectors": [],
+    "buses": []
+  },
+  "software": {
+    "protocols": [],
+    "endpoints": [],
+    "schemas": []
+  },
+  "cgi_pipeline": {
+    "target_host": null,
+    "unit_scale": null,
+    "up_axis": null,
+    "color_space": null
+  }
+}
