@@ -1,0 +1,81 @@
+name: Containers + full benchmarks
+
+# Builds the Studio (KiCad, PrusaSlicer, Gmsh, ngspice, Blender) and Firmware/EDA (PlatformIO,
+# Renode, Freerouting) images on x86_64 and runs all 15 benchmarks with clean-rebuild checks.
+# Heavy (~10 GB of images), so it runs on demand, weekly, and when container/EDA/firmware inputs change.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "engineer-anything/benchmarks/Dockerfile*"
+      - "engineer-anything/benchmarks/mcu_node/**"
+      - "engineer-anything/scripts/eda/**"
+      - ".github/workflows/containers.yml"
+  pull_request:
+    paths:
+      - "engineer-anything/benchmarks/Dockerfile*"
+      - "engineer-anything/benchmarks/mcu_node/**"
+      - "engineer-anything/scripts/eda/**"
+      - ".github/workflows/containers.yml"
+
+concurrency:
+  group: containers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Free runner disk space (images need ~10 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af
+          df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build studio image
+        run: docker build -t engineer-anything-studio:debian13 -f engineer-anything/benchmarks/Dockerfile.studio engineer-anything/benchmarks
+
+      - name: Build firmware/EDA image
+        run: docker build -t engineer-anything-firmware:debian13 -f engineer-anything/benchmarks/Dockerfile.firmware engineer-anything/benchmarks
+
+      - name: Record container tool versions
+        run: |
+          docker run --rm engineer-anything-studio:debian13 sh -c 'kicad-cli version; prusa-slicer --help | head -n 1; gmsh --version; blender --version | head -n 1'
+          docker run --rm engineer-anything-firmware:debian13 sh -c 'pio --version; renode --version | head -n 1; java -version 2>&1 | head -n 1'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engineer-anything/requirements-cad.txt
+
+      - name: Install CAD stack
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+          python3 -m pip install -r engineer-anything/requirements-cad.txt
+
+      - name: Run all 15 benchmarks with reproducibility checks
+        run: python3 engineer-anything/benchmarks/run.py --python "$(command -v python3)" --output "${{ runner.temp }}/ea-full"
+
+      - name: Upload benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks-full
+          path: |
+            ${{ runner.temp }}/ea-full/summary.json
+            ${{ runner.temp }}/ea-full/*/reports
+            ${{ runner.temp }}/ea-full/*/validation.json
+            ${{ runner.temp }}/ea-full/mcu-env-node/exports/fab
+            ${{ runner.temp }}/ea-full/mcu-env-node/exports/hardware
+            ${{ runner.temp }}/ea-full/mcu-env-node/exports/enclosure/*.png
+          retention-days: 14
+          if-no-files-found: ignore
