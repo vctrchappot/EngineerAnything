@@ -14,6 +14,7 @@ per-user key; Moonraker: key read from the trusted loopback), then asserts:
 No physical machine is involved. Exit 0 only if every assertion holds.
 """
 import argparse
+import http.client
 import http.cookiejar
 import json
 import os
@@ -43,16 +44,23 @@ def link(host, url, env, *args, log):
     return proc.returncode, out
 
 
-def wait_http(url, seconds=180):
-    t0 = time.time()
-    while time.time() - t0 < seconds:
+def wait_http(url, seconds=180, *, octoprint_startup=False):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
         try:
-            urllib.request.urlopen(url, timeout=3)
-            return
-        except urllib.error.HTTPError:
-            return  # server answers (401/403 is fine)
+            with urllib.request.urlopen(url, timeout=3):
+                return
+        except urllib.error.HTTPError as exc:
+            if exc.code in (401, 403):
+                return
+            raise
         except OSError:
-            time.sleep(2)
+            pass  # Includes RemoteDisconnected during the HTTP server handoff.
+        except http.client.BadStatusLine as exc:
+            # OctoPrint 2.0.2's intermediary server writes a bare body for unknown paths.
+            if not octoprint_startup or exc.line != "Not found":
+                raise
+        time.sleep(2)
     raise SystemExit(f"timeout waiting for {url}")
 
 
@@ -90,7 +98,7 @@ def main():
     try:
         op = "http://" + sh("docker", "port", cid, "5000/tcp").splitlines()[0]
         mr = "http://" + sh("docker", "port", cid, "7125/tcp").splitlines()[0]
-        wait_http(op + "/api/version")
+        wait_http(op + "/api/version", octoprint_startup=True)
         wait_http(mr + "/server/info")
         op_env = {"OCTOPRINT_API_KEY": octoprint_key(op)}
         mr_env = {"MOONRAKER_API_KEY": json.loads(sh("docker", "exec", cid, "curl", "-s", "localhost:7125/access/api_key"))["result"]}
