@@ -1,6 +1,6 @@
 # Phase-4B Firmware & PCB Automation Container (extends the Phase-3 studio image)
 # Adds: PlatformIO Core (pinned) with the ST STM32 platform + GCC ARM toolchain pre-fetched,
-# Renode 1.17.0 (MCU/peripheral simulation), and Freerouting 2.5.0 CLI (Specctra autorouter).
+# Renode 1.17.0 (MCU/peripheral simulation), and Freerouting 2.5.0 (JAR on OpenJDK 25).
 # Build:  docker build -f Dockerfile.firmware -t engineer-anything-firmware:debian13 .
 # The base image must exist first:  docker build -f Dockerfile.studio -t engineer-anything-studio:debian13 .
 FROM engineer-anything-studio:debian13
@@ -13,7 +13,7 @@ ARG TARGETARCH
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PLATFORMIO_CORE_DIR=/opt/platformio \
-    PATH=/opt/pio-venv/bin:/opt/renode:/opt/freerouting:$PATH
+    PATH=/opt/pio-venv/bin:/opt/renode:$PATH
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3-venv python3-dev curl ca-certificates tar git gcc libc6-dev \
@@ -47,15 +47,16 @@ RUN python3 -m venv --system-site-packages /opt/renode-venv \
   && /opt/renode-venv/bin/pip install --no-cache-dir -r /opt/renode/tests/requirements.txt
 ENV PATH=/opt/renode-venv/bin:$PATH
 
-# Freerouting CLI (bundled JRE)
-RUN set -eux; \
-    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      arm64) FFILE="freerouting-cli-${FREEROUTING_VERSION}-linux-arm64.tar.gz" ;; \
-      amd64) FFILE="freerouting-cli-${FREEROUTING_VERSION}-linux-x64.tar.gz" ;; \
-    esac; \
-    curl -fsSL -o /tmp/fr.tgz "https://github.com/freerouting/freerouting/releases/download/v${FREEROUTING_VERSION}/${FFILE}"; \
-    mkdir -p /opt/freerouting && tar -xzf /tmp/fr.tgz -C /opt/freerouting; rm /tmp/fr.tgz; \
-    ls -R /opt/freerouting | head -40
+# Freerouting: official JAR on Debian's OpenJDK 25 (the JAR targets class-file 69 = Java 25).
+# The native freerouting-cli 2.5.0 linux-arm64 build was evaluated and rejected: it stalls forever
+# after "Job ... started" (0 % CPU), with or without network/GUI settings.
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-25-jre-headless \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /opt/freerouting \
+  && curl -fsSL -o /opt/freerouting/freerouting.jar \
+       "https://github.com/freerouting/freerouting/releases/download/v${FREEROUTING_VERSION}/freerouting-${FREEROUTING_VERSION}.jar" \
+  && printf '#!/bin/sh\nexec java -Djava.awt.headless=true -jar /opt/freerouting/freerouting.jar --gui.enabled=false --profile.allow_telemetry=false --usage_and_diagnostic_data.disable_analytics=true "$@"\n' > /usr/local/bin/freerouting \
+  && chmod +x /usr/local/bin/freerouting
 
 # Stock KiCad global library tables (a normal desktop install creates these on first launch);
 # without them kicad-cli ERC reports every library symbol as "library not configured".
