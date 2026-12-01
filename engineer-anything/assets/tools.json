@@ -2697,8 +2697,19 @@
         "nodejs"
       ],
       "rank": 72,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "cargo 1.91.1",
+          "environment": "macOS arm64 host",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/run.py --bench rust-safety-actuator",
+          "checks": [
+            "cargo test --offline",
+            "3/3 robotics actuator safety supervisor tests (angle/torque clamp, latched overcurrent & E-stop, watchdog & NaN trip)"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://rustup.rs/",
       "package_managers": {}
     },

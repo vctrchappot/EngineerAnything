@@ -1,4 +1,4 @@
-"""End-to-end integration test executing all 12 EngineerAnything benchmarks."""
+"""End-to-end integration test executing all 14 EngineerAnything benchmarks."""
 import json
 import shutil
 import subprocess
@@ -47,12 +47,14 @@ class BenchmarkIntegrationTests(unittest.TestCase):
                     "fdm-bracket", "sla-relief", "image-plate", "cgi-fighter-jet",
                     "cnc-mounting-plate", "embedded-control-system",
                     "rugged-lora-enclosure", "aerodynamic-fan-duct",
+                    "carbon-drone-chassis", "rust-safety-actuator",
                 ]
             elif mode == "bench":
                 expected = [
                     "fdm-bracket", "sla-relief", "image-plate", "pcb-divider",
                     "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
                     "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
+                    "carbon-drone-chassis", "rust-safety-actuator",
                 ]
                 for b in expected:
                     cmd.extend(["--bench", b])
@@ -62,6 +64,7 @@ class BenchmarkIntegrationTests(unittest.TestCase):
                     "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
                     "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
                     "fea-3d-bracket", "studio-spice-blender",
+                    "carbon-drone-chassis", "rust-safety-actuator",
                 ]
 
             proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
