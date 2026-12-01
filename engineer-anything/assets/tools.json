@@ -842,15 +842,28 @@
         "WebSocket"
       ],
       "probe": null,
-      "verification": "GET /server/info on authorized local endpoint",
+      "verification": "benchmarks/printers/verify_printers.py (Moonraker without Klipper)",
       "dependencies": "Server and firmware compatibility vary; never dispatch from discovery",
-      "limitations": "Server and firmware compatibility vary; never dispatch from discovery",
+      "limitations": "Server and firmware compatibility vary; never dispatch from discovery; verified WITHOUT Klipper: print start/cancel against a live Klipper host remains untested; machine provider must be 'none' in containers; remove .git from shallow clones run as non-root or the version reads '?'",
       "fallback": [
         "octoprint"
       ],
       "rank": 21,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "v0.9.3",
+          "environment": "Docker python:3.12-slim-trixie arm64 (engineer-anything-printers:debian13, benchmarks/Dockerfile.printers), localhost-only ports",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/printers/verify_printers.py enclosure-lid.gcode --min-layers 50",
+          "checks": [
+            "API-key auth (wrong key -> 401)",
+            "server/info status with klippy_state",
+            "multipart upload to gcodes root; Moonraker parses PrusaSlicer 2.9.2 metadata (layer height, object height, time)",
+            "printer_link refuses print start while Klipper is not ready"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "download_url": "https://moonraker.readthedocs.io/",
       "package_managers": {}
     },
@@ -873,15 +886,28 @@
         "plugins"
       ],
       "probe": null,
-      "verification": "GET /api/version on authorized endpoint",
+      "verification": "benchmarks/printers/verify_printers.py (scripts/adapters/printer_link.py against OctoPrint + bundled Virtual Printer)",
       "dependencies": "Validate plugin/firmware support and authorization before machine activity",
-      "limitations": "Validate plugin/firmware support and authorization before machine activity",
+      "limitations": "Validate plugin/firmware support and authorization before machine activity; verified against the bundled Virtual Printer only (no real serial firmware, heaters or motion); 2.0 refuses to run as root and enforces CSRF on cookie sessions (use X-Api-Key)",
       "fallback": [
         "moonraker"
       ],
       "rank": 22,
-      "validated": [],
-      "source_status": "documented; function untested",
+      "validated": [
+        {
+          "version": "2.0.2",
+          "environment": "Docker python:3.12-slim-trixie arm64 (engineer-anything-printers:debian13, benchmarks/Dockerfile.printers), localhost-only ports",
+          "date": "2026-12-01",
+          "command": "python3 engineer-anything/benchmarks/printers/verify_printers.py enclosure-lid.gcode --min-layers 50",
+          "checks": [
+            "API-key auth (per-user key minted via login + CSRF double-submit)",
+            "status/files read path; multipart upload with select+print",
+            "Virtual Printer reaches Printing on the uploaded PrusaSlicer 2.9.2 file; cancel returns to Operational",
+            "printer_link gates: no --authorize -> nothing sent; start refused while printing; key never in audit log"
+          ]
+        }
+      ],
+      "source_status": "verified",
       "platform_notes": "LMW with supported Python and device",
       "download_url": "https://docs.octoprint.org/",
       "package_managers": {}
@@ -905,7 +931,7 @@
       "probe": null,
       "verification": "Read status with authorized model-specific API credentials",
       "dependencies": "API and features vary by printer; distinguish local and cloud",
-      "limitations": "API and features vary by printer; distinguish local and cloud",
+      "limitations": "API and features vary by printer; distinguish local and cloud; scripts/adapters/printer_link.py implements the documented v1 local API but its write path refuses unless --allow-unverified-host (no simulator available)",
       "fallback": [
         "octoprint"
       ],

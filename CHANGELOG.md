@@ -2,6 +2,28 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [3.4.0] — 2026-12-01 (Phase 4D: Gated printer-host integration)
+
+### Added
+- **`scripts/adapters/printer_link.py`:** stdlib client for OctoPrint, Moonraker (Klipper) and PrusaLink.
+  - Read-only actions: `status`, `files`, `preflight`. Preflight is gcode-audit plus a bed-envelope check and rejects relative XYZ moves.
+  - Write actions (`upload [--start]`, `cancel`) send nothing unless all gates pass: `--authorize`, a passing preflight, a ready printer for starts, and a verified host write path.
+  - Every write is appended to a JSONL audit log with the file sha256 and the authorization text. API keys come only from environment variables and are never logged.
+- **`benchmarks/Dockerfile.printers` + `benchmarks/printers/`:** real OctoPrint 2.0.2 with its bundled Virtual Printer, and real Moonraker v0.9.3 without Klipper. Both run as a non-root user, with throwaway state and localhost-only ports.
+- **`benchmarks/printers/verify_printers.py`:** 12 end-to-end checks against those services:
+  - OctoPrint: authorized upload + start reaches Printing; start is refused while busy; cancel works.
+  - Moonraker: a wrong key gets 401; Moonraker parses PrusaSlicer metadata; start is refused while Klipper is not ready.
+  - The audit log never contains a key.
+  - It runs in `containers.yml` on the #15 enclosure G-code.
+- **`tests/test_phase4d_printers.py`** (8 tests, local fake host): no request is sent when a gate refuses; multipart wire format; key header; the Klipper interlock; bed/relative-move preflight.
+
+### Changed
+- `tools.json`: `octoprint` and `moonraker` are now **verified**, with explicit limits: Virtual Printer only, and no live Klipper. `prusa-link` stays untested. Runtime-verified tools: **18 / 77**.
+- `additive-manufacturing` skill: authorized jobs are dispatched only through `printer_link.py`.
+- Test suite: **58 / 58**.
+
+---
+
 ## [3.3.0] — 2026-12-01 (Phase 4C: CI with CAD environment and container benchmarks)
 
 ### Added

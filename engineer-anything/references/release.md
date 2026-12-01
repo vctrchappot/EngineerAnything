@@ -28,6 +28,8 @@ Use one record per requirement and one gate per applicable engineering disciplin
 
 ## Release states
 
+The current roadmap covers digital verification and prototype preparation. Prepare assembly and physical test instructions for prototype handoff. For any claimed `physical` or `production` release, record actual inspection, bench, or qualification evidence supplied by the project team.
+
 - **`draft`**: Requirements and scaffold exist; engineering in progress.
 - **`digital`**: All active engineering, geometry/asset, electrical, firmware, software, simulation, safety, and reproducibility gates pass with dated artifacts. Pure digital deliverables (`physical_deliverable: false`, such as CGI assets or software packages) may mark `manufacturing`, `availability`, `cost`, and `physical` as `na` with a written rationale.
 - **`prototype`**: Adds confirmed `manufacturing`, `availability`, `cost`, and a non-empty `physical_test_plan`.

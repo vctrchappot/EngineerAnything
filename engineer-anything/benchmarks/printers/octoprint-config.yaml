@@ -1,0 +1,22 @@
+# OctoPrint test config: Virtual Printer (bundled plugin) on the VIRTUAL port, no telemetry/online checks.
+serial:
+  port: VIRTUAL
+  baudrate: 0
+  autoconnect: true
+server:
+  firstRun: false
+  onlineCheck:
+    enabled: false
+  pluginBlacklist:
+    enabled: false
+plugins:
+  virtual_printer:
+    enabled: true
+  tracking:
+    enabled: false
+  announcements:
+    enabled: false
+  backup:
+    restore_unsupported: false
+printerProfiles:
+  default: _default
