@@ -12,6 +12,17 @@ All notable changes to **EngineerAnything** are documented in this file.
   installs the pinned `requirements-cad.txt`, verifies every import, and prints the `setx`/`export` command for
   `HARDWARE_CAD_PYTHON`. Dry-run by default.
 - `requirements-cad.txt`: `shapely`, `networkx`, `gmsh` (Python API) and `pillow` pinned.
+- **WP2 – general linear FEM `scripts/fea.py`:** STEP (gmsh OCC) or STL (`classifySurfaces`) input; meshing in a
+  child process with a timeout and a clear "closed volume model needed" error; supports and loads through selectors
+  (`cylinder_wall`, `annulus`, `face_x|y|z`, `box`, `nodes_near_point`, unions, `exclude`) in a JSON/YAML load file;
+  force and moment load cases solved with one factorisation; quadratic Tet10 by default (Euler–Bernoulli cantilever
+  within 0.2 %), Tet4 on request; outputs per case displacement, von Mises p99.5/max, tension across layers p99.5,
+  safety factors against material and layer adhesion, reactions, equilibrium error; `--convergence`,
+  `--compare a.step b.step ...` (variant table with mass), `--output`.
+- **`assets/materials.json`:** PLA, PETG, ASA, ABS, PA-CF, Al-6061-T6, Steel-S235 with E, ν, strength, layer-adhesion
+  factor, glass transition, density, slicer hints and source. Template load file `assets/fea/bracket-two-patterns.loads.json`.
+- `tests/test_fea.py` (9 tests): cantilever vs Euler–Bernoulli < 5 %, 3-case plate with holes (~40k Tet4) < 30 s,
+  equilibrium < 1e-6, selectors, presets, variants, singular supports, Tet10 MSH parser, wrapper contract, STL input.
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed
@@ -19,7 +30,9 @@ All notable changes to **EngineerAnything** are documented in this file.
   no longer reported as missing. `doctor` adds `cad_python` and warns when the interpreter is Python ≥ 3.13 without build123d.
 - Readiness: `additive-manufacturing` needs `mesh-check` + `slice`; `engineering-simulation` needs `scientific-python` + `fea`.
 - `tools.json`: `gmsh` is detected via its `gmsh` Python distribution.
-- `fea_check.py` meshes through the gmsh Python API and only falls back to the `gmsh` executable.
+- `fea_check.py` meshes through the gmsh Python API and only falls back to the `gmsh` executable; it is now a thin
+  wrapper over `fea.py` (same CLI and JSON keys, Tet4 by default).
+- `requirements-cad.txt` pins `pyamg` (optional AMG solver for large FEM models).
 - `benchmarks/run.py` and the tests use `cad_env` instead of `/tmp/.../bin/python`.
 - `sync`/`install` fall back to a directory junction on Windows when symlinks need admin rights.
 - CI installs the extra X/GLU libraries the gmsh wheel needs on Linux.

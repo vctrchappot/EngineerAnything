@@ -1,0 +1,30 @@
+{
+  "description": "Template: printed frame screwed to a lid through pattern A and carrying a device on pattern B. Replace every coordinate with values read from the part (mesh_features.py) or the CAD source.",
+  "material": "PETG",
+  "layer_axis": "z",
+  "mesh_size_mm": 3.0,
+  "element_order": 2,
+  "supports": [
+    {
+      "name": "lid screws (clamp face under heads/nuts)",
+      "fix": "xyz",
+      "selector": {"type": "annulus", "centers": [[-55, -40], [55, -40], [-55, 40], [55, 40]], "r_in": 0, "r_out": 5, "z": "min", "tol": 0.05}
+    }
+  ],
+  "load_cases": [
+    {
+      "name": "shock 10 g in plane",
+      "loads": [{"selector": {"type": "cylinder_wall", "centers": [[-45, -37], [45, -37], [-45, 37], [45, 37]], "r": 2.075, "tol": 0.15}, "force_n": [50, 0, 0]}]
+    },
+    {
+      "name": "tilting moment 3 N*m",
+      "loads": [{"selector": {"type": "cylinder_wall", "centers": [[-45, -37], [45, -37], [-45, 37], [45, 37]], "r": 2.075, "tol": 0.15}, "moment_nm": [0, 3, 0]}]
+    },
+    {
+      "name": "pull-off 100 N",
+      "loads": [{"selector": {"type": "cylinder_wall", "centers": [[-45, -37], [45, -37], [-45, 37], [45, 37]], "r": 2.075, "tol": 0.15}, "force_n": [0, 0, 100]}],
+      "max_displacement_mm": 0.5
+    }
+  ],
+  "criteria": {"min_safety_factor": 3.0, "max_equilibrium_error": 1e-6}
+}
