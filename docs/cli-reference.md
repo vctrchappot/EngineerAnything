@@ -170,6 +170,24 @@ Metrics: extents, bodies, bed contact, volume, solid mass (material preset), eve
 The profile comes from `interfaces.json` → `fabrication.fdm` (WP7) when `--profile` points to a project. Exit `2` on
 any blocking finding. `--png` marks findings on iso/top views.
 
+## `engineer-anything/scripts/mesh_features.py`
+
+Reads features from STL/3MF/OBJ meshes (trimesh + shapely) and proves that a redesign keeps them.
+
+```bash
+mesh_features.py analyse part.stl [--axis x|y|z] [--section 2.5 10] [--min-circularity 0.97] [--max-hole-d 20] [--output f.json]
+mesh_features.py preserve --reference orig.stl --candidate new.stl [--features holes,patterns,outline]     [--tol 0.05] [--tol-d 0.05] [--offset DX DY DZ] [--output f.json]
+```
+
+- `analyse`: bodies, Z levels of horizontal faces (area up/down), steps between levels, **holes** (centre and
+  diameter from a circle fit through the outermost section points, so the tessellation does not bias them; z range,
+  depth, through/blind/open side), **patterns** (grouped by diameter, axis-aligned rectangles with pitch, remaining
+  holes as a set; centre-to-centre distances; mirror symmetry), outer contour (size, rotated size, corner-radius
+  estimate), extra sections. Holes run along `--axis`.
+- `preserve`: every reference hole needs a candidate hole within `--tol` (position) and `--tol-d` (diameter);
+  patterns compare count, diameter and centre-to-centre distances; outline compares size. Exit `2` = a required
+  feature is missing or moved.
+
 ## `engineer-anything/scripts/checks.py`
 
 Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = engineering check failed, `1` = input/IO error).
