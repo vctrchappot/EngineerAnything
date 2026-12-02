@@ -2,6 +2,32 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [Unreleased] — Skill v3.1: universal, cross-platform, FDM-ready
+
+### Added
+- **WP1 – cross-platform setup:** `scripts/cad_env.py` (stdlib) with `resolve_cad_python()`:
+  `HARDWARE_CAD_PYTHON` → `~/.engineer-anything/venv` → legacy `/tmp/hardware-engineering-venv` → `sys.executable`,
+  with `Scripts\python.exe` on Windows and `bin/python` elsewhere.
+- **`engineer.py setup [--profile cad|sim|all] [--apply]`:** creates a Python 3.12 venv with `uv` (fallback `venv` + `pip`),
+  installs the pinned `requirements-cad.txt`, verifies every import, and prints the `setx`/`export` command for
+  `HARDWARE_CAD_PYTHON`. Dry-run by default.
+- `requirements-cad.txt`: `shapely`, `networkx`, `gmsh` (Python API) and `pillow` pinned.
+- `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
+
+### Changed
+- `doctor`/`discover` read package versions **in the resolved CAD interpreter** (subprocess), so a separate venv is
+  no longer reported as missing. `doctor` adds `cad_python` and warns when the interpreter is Python ≥ 3.13 without build123d.
+- Readiness: `additive-manufacturing` needs `mesh-check` + `slice`; `engineering-simulation` needs `scientific-python` + `fea`.
+- `tools.json`: `gmsh` is detected via its `gmsh` Python distribution.
+- `fea_check.py` meshes through the gmsh Python API and only falls back to the `gmsh` executable.
+- `benchmarks/run.py` and the tests use `cad_env` instead of `/tmp/.../bin/python`.
+- `sync`/`install` fall back to a directory junction on Windows when symlinks need admin rights.
+- CI installs the extra X/GLU libraries the gmsh wheel needs on Linux.
+- `embedded-control-system` benchmark names its host test binary `test_pid.exe` on Windows, so the no-Docker
+  benchmarks run on Windows too (the Rust benchmark still needs the MSVC Build Tools linker there).
+
+---
+
 ## [3.4.0] — 2026-12-01 (Phase 4D: Gated printer-host integration)
 
 ### Added

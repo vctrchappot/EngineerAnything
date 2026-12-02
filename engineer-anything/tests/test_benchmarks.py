@@ -10,18 +10,12 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 RUN_BENCH = SKILL_DIR / "benchmarks" / "run.py"
+sys.path.insert(0, str(SKILL_DIR / "scripts"))
+import cad_env  # noqa: E402
 
 
 def _has_cad_env():
-    for cand in (sys.executable, "/tmp/hardware-engineering-venv/bin/python"):
-        if Path(cand).exists():
-            p = subprocess.run(
-                [cand, "-c", "import build123d, trimesh, matplotlib, pygltflib, ezdxf"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            if p.returncode == 0:
-                return True
-    return False
+    return any(cad_env.python_imports(path, cad_env.CAD_MODULES) for _, path in cad_env.cad_python_candidates())
 
 
 def _docker_mode():

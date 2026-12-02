@@ -4,6 +4,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 PID_H = """#ifndef PID_CONTROLLER_H
@@ -225,7 +226,7 @@ def generate_and_test(project_dir):
     if not node:
         raise RuntimeError("No Node.js runtime found on PATH")
 
-    bin_path = build / "test_pid"
+    bin_path = build / ("test_pid.exe" if sys.platform.startswith("win") else "test_pid")
     comp = subprocess.run(
         [compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
          str(src / "pid_controller.c"), str(src / "test_pid.c"), "-lm", "-o", str(bin_path)],

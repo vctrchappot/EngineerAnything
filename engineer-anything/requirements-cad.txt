@@ -1,6 +1,8 @@
-# CAD / CGI Python stack used by drawing.py, dxf_audit.py, cad_features.py, critique.py, the
-# benchmark CAD scripts and tests. Versions are the ones the benchmarks were verified with
-# (macOS arm64 venv and CI ubuntu x86_64, Python 3.12). build123d pulls the OCP (OpenCASCADE) wheel.
+# CAD / CGI / simulation Python stack used by drawing.py, dxf_audit.py, cad_features.py, critique.py,
+# fea.py / fea_check.py, mesh_features.py, the benchmark CAD scripts and tests.
+# Install with `python engineer-anything/scripts/engineer.py setup --apply` (Python 3.12 venv via uv).
+# build123d pulls the OCP (OpenCASCADE) wheel, which has no wheels for Python >= 3.13 yet.
+# Verified on macOS arm64, CI ubuntu x86_64 and Windows 11 x86_64 (all Python 3.12).
 build123d==0.13.0
 trimesh==5.2.2
 matplotlib==3.11.2
@@ -8,3 +10,11 @@ pygltflib==1.16.5
 ezdxf==1.4.5
 numpy==2.5.5
 scipy==1.18.1
+# Polygon sections, hole/pattern recognition, printability islands (mesh_features.py, critique.py)
+shapely==2.2.0
+# trimesh graph helpers (mesh splitting, connected components)
+networkx==3.7
+# Tetrahedral meshing through the Python API (no gmsh executable on PATH needed)
+gmsh==4.15.2
+# Contact sheets and PNG previews
+pillow==13.0.0

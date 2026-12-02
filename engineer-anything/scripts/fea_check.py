@@ -165,19 +165,51 @@ def solve_3d_cantilever_tet(coords, tets, E_mpa, nu, load_n, clamp_tol=0.5, load
     }
 
 
+def _gmsh_api_step(step_path, mesh_size_mm, out_msh):
+    """Mesh through the gmsh Python API (pip ``gmsh``); returns the version string."""
+    import gmsh
+
+    gmsh.initialize(["gmsh", "-noenv"], readConfigFiles=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.option.setNumber("Mesh.MeshSizeMax", mesh_size_mm)
+        gmsh.option.setNumber("Mesh.MeshSizeMin", mesh_size_mm * 0.4)
+        gmsh.option.setNumber("Mesh.MshFileVersion", 2.2)
+        gmsh.model.occ.importShapes(str(step_path))
+        gmsh.model.occ.synchronize()
+        gmsh.model.mesh.generate(3)
+        gmsh.write(str(out_msh))
+        return f"{gmsh.__version__} (python API)"
+    finally:
+        gmsh.finalize()
+
+
 def run_gmsh_step(step_path, mesh_size_mm, out_msh):
+    """Tet-mesh a STEP file: gmsh Python API first, ``gmsh`` executable on PATH as fallback."""
+    try:
+        import gmsh  # noqa: F401
+    except ImportError:
+        gmsh_api = False
+    else:
+        gmsh_api = True
+    if gmsh_api:
+        return _gmsh_api_step(step_path, mesh_size_mm, out_msh)
     gmsh = shutil.which("gmsh")
     if not gmsh:
-        raise RuntimeError("gmsh executable not found on PATH")
+        raise RuntimeError(
+            "gmsh not available: install the Python API (uv pip install gmsh==4.15.2, or "
+            "`python engineer-anything/scripts/engineer.py setup --apply`) or put the gmsh executable on PATH")
     proc = subprocess.run(
         [gmsh, str(step_path), "-3", "-format", "msh2", "-clmax", str(mesh_size_mm),
          "-clmin", str(mesh_size_mm * 0.4), "-o", str(out_msh)],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
     if proc.returncode != 0:
-        raise RuntimeError(f"gmsh failed:\n{proc.stderr}\n{proc.stdout}")
+        raise RuntimeError(f"gmsh failed:
+{proc.stderr}
+{proc.stdout}")
     ver = subprocess.run([gmsh, "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout.strip()
-    return ver
+    return f"{ver} (CLI)"
 
 
 def main():

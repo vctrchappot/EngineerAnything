@@ -14,6 +14,8 @@ BENCH_DIR = Path(__file__).resolve().parent
 SKILL_DIR = BENCH_DIR.parent
 SCRIPTS_DIR = SKILL_DIR / "scripts"
 PROFILES_DIR = BENCH_DIR / "profiles"
+sys.path.insert(0, str(SCRIPTS_DIR))
+import cad_env  # noqa: E402
 FIXTURES_DIR = BENCH_DIR / "fixtures"
 DEFAULT_IMAGE = "engineer-anything-studio:debian13"
 FALLBACK_IMAGE = "hardware-engineering-bench:debian13"
@@ -86,9 +88,7 @@ def resolve_cad_python(explicit=None):
     candidates = []
     if explicit:
         candidates.append(explicit)
-    if os.environ.get("HARDWARE_CAD_PYTHON"):
-        candidates.append(os.environ["HARDWARE_CAD_PYTHON"])
-    candidates.extend([sys.executable, "/tmp/hardware-engineering-venv/bin/python"])
+    candidates.extend(path for _, path in cad_env.cad_python_candidates())
     for cand in candidates:
         if not cand or not Path(cand).exists():
             continue
@@ -105,7 +105,8 @@ def resolve_cad_python(explicit=None):
             return cand, json.loads(ver)
     raise RuntimeError(
         "No Python environment with build123d, trimesh, matplotlib, pygltflib, and ezdxf found. "
-        "Pass --python /path/to/venv/bin/python or set HARDWARE_CAD_PYTHON."
+        "Run `python engineer-anything/scripts/engineer.py setup --apply`, pass --python <venv python> "
+        "or set HARDWARE_CAD_PYTHON."
     )
 
 
@@ -1012,7 +1013,7 @@ def bench_embedded_control_system(out_root, skip_repro):
     })
     gates["requirements"] = pass_entry("Spec review", "3 firmware/software/simulation requirements", ["requirements/product.json", "interfaces.json"])
     gates["architecture"] = pass_entry("Hardware-software ICD", "Synchronized C11 control core + JSON-lines Node telemetry contract", ["interfaces.json", "src/pid_controller.h", "src/telemetry_bridge.mjs"])
-    gates["firmware"] = pass_entry(f"{ctrl_res['compiler']}", f"3/3 host unit tests pass (final {ctrl_res['c_host_tests']['final_temp_c']} C), SHA-256 {ctrl_res['firmware_binary_sha256'][:12]}...", ["src/pid_controller.c", "exports/test_pid", "reports/firmware-software.json"])
+    gates["firmware"] = pass_entry(f"{ctrl_res['compiler']}", f"3/3 host unit tests pass (final {ctrl_res['c_host_tests']['final_temp_c']} C), SHA-256 {ctrl_res['firmware_binary_sha256'][:12]}...", ["src/pid_controller.c", f"exports/{ctrl_res['firmware_binary']}", "reports/firmware-software.json"])
     gates["software"] = pass_entry(f"Node.js {ctrl_res['node_version']} --test", "Command validation, NaN rejection, E-stop & heartbeat timeout contract tests pass", ["src/telemetry_bridge.mjs", "src/telemetry_bridge.test.mjs", "reports/firmware-software.json"])
     gates["simulation"] = pass_entry("checks.py control-sim + thermal", f"Overshoot {sim_res['overshoot_pct']}%, settle {sim_res['settling_time_s']} s, Tj={therm_res['junction_temp_c']} C (margin {therm_res['margin_c']} C)", ["reports/control-sim.json", "reports/thermal-analysis.json"])
     gates["safety"] = pass_entry("Latched fault & authorization review", "Over-temp >= 95 C & NaN faults latch duty=0%; heartbeat > 2 s trips safe idle; MCU flashing gated by user authorization", ["src/pid_controller.c", "src/telemetry_bridge.mjs"])
@@ -1021,7 +1022,7 @@ def bench_embedded_control_system(out_root, skip_repro):
     validation = {
         "revision": "1.0.0", "state": "digital",
         "requirements": {
-            "REQ-001": pass_entry("clang + host tests", "3/3 C tests pass, zero warnings", ["exports/test_pid", "reports/firmware-software.json"]),
+            "REQ-001": pass_entry("clang + host tests", "3/3 C tests pass, zero warnings", [f"exports/{ctrl_res['firmware_binary']}", "reports/firmware-software.json"]),
             "REQ-002": pass_entry("node --test", "All telemetry & safety contract tests pass", ["src/telemetry_bridge.test.mjs", "reports/firmware-software.json"]),
             "REQ-003": pass_entry("control-sim + thermal", f"Settle {sim_res['settling_time_s']} s, margin {therm_res['margin_c']} C", ["reports/control-sim.json", "reports/thermal-analysis.json"]),
         },

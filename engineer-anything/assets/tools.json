@@ -477,7 +477,7 @@
         "macOS",
         "Windows"
       ],
-      "installation": "Official release or matching Python wheel",
+      "installation": "uv pip install gmsh==4.15.2 (Python API, preferred) or official release / distro package (CLI fallback)",
       "interfaces": [
         "GUI",
         "CLI",
@@ -507,7 +507,8 @@
         }
       ],
       "source_status": "verified",
-      "download_url": "https://gmsh.info/#Download",
+      "distribution": "gmsh",
+    "download_url": "https://gmsh.info/#Download",
       "package_managers": {
         "brew": "brew install gmsh",
         "apt": "apt-get install gmsh",
