@@ -77,11 +77,15 @@ class EngineerCliTests(unittest.TestCase):
 
             # Symlink artifact must fail
             sym = cgi_proj / "link.glb"
-            sym.symlink_to(ev)
-            vdata["requirements"]["REQ-001"]["artifacts"] = ["link.glb"]
-            vpath.write_text(json.dumps(vdata), encoding="utf-8")
-            self.assertNotEqual(run_eng("validate", cgi_proj, expect_ok=False).returncode, 0)
-            sym.unlink()
+            try:
+                sym.symlink_to(ev)
+            except OSError:  # Windows without symlink privilege: nothing to reject
+                sym = None
+            if sym is not None:
+                vdata["requirements"]["REQ-001"]["artifacts"] = ["link.glb"]
+                vpath.write_text(json.dumps(vdata), encoding="utf-8")
+                self.assertNotEqual(run_eng("validate", cgi_proj, expect_ok=False).returncode, 0)
+                sym.unlink()
 
             # Restore, seal manifest, verify, tamper
             vdata["requirements"]["REQ-001"]["artifacts"] = ["jet.glb"]

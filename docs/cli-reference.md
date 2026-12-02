@@ -1,6 +1,7 @@
 # CLI and Utilities Reference
 
-All bundled scripts rely strictly on the **Python 3.10+ standard library** (zero external pip dependencies).
+`engineer.py`, `cad_env.py` and `checks.py` rely strictly on the **Python 3.10+ standard library**. CAD,
+mesh and FEM scripts need the pinned venv from `engineer.py setup --apply`.
 
 ---
 
@@ -14,7 +15,26 @@ Project scaffolding, capability discovery, diagnostics, multi-client skill synch
 python3 engineer-anything/scripts/engineer.py doctor [--probe]
 ```
 
-Inspects OS/Python/runtimes (`python3`, `uv`, `docker`, `git`, `cmake`, `clang`, `node`, `cargo`), Docker benchmark image availability, detected tools, verified registry tools, and readiness across all disciplines.
+Inspects OS/Python/runtimes (`python3`, `python`, `uv`, `docker`, `git`, `cmake`, `clang`, `node`, `cargo`, `gmsh`), Docker benchmark image availability, detected tools, verified registry tools, and readiness across all disciplines.
+
+Python packages are read **inside the CAD interpreter** returned by `cad_env.resolve_cad_python()`
+(`HARDWARE_CAD_PYTHON` → `~/.engineer-anything/venv` → legacy `/tmp/hardware-engineering-venv` → running
+interpreter) through one subprocess, so a separate Python 3.12 venv is detected even when `engineer.py` runs
+under another Python. `cad_python` in the output names the interpreter, its version and every candidate checked.
+
+### `setup`
+
+```bash
+python3 engineer-anything/scripts/engineer.py setup [--profile cad|sim|all] [--venv DIR] [--python-version 3.12] [--no-uv] [--apply]
+```
+
+Plans (default) or creates the pinned Python 3.12 CAD/simulation venv from `requirements-cad.txt`
+(`uv venv` + `uv pip install`; fallback `python3.12 -m venv` / `py -3.12 -m venv` + `pip`). Default location
+`~/.engineer-anything/venv`. With `--apply` it verifies every import and prints the installed versions and the
+command that persists `HARDWARE_CAD_PYTHON` (`setx` on Windows, `export` elsewhere). Exit `2` when a step or the
+import check fails.
+
+Profiles: `cad` (build123d, trimesh, shapely, ezdxf, ...), `sim` (gmsh, SciPy, trimesh, shapely), `all`.
 
 ### `discover`
 
