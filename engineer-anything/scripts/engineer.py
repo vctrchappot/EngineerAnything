@@ -97,7 +97,7 @@ DISCIPLINE_CAPABILITIES = {
 REQUIREMENTS_CAD = SKILL / "requirements-cad.txt"
 SETUP_PROFILES = {
     "cad": ("build123d", "trimesh", "matplotlib", "pygltflib", "ezdxf", "numpy", "scipy", "shapely", "networkx", "pillow"),
-    "sim": ("numpy", "scipy", "gmsh", "trimesh", "shapely", "networkx", "matplotlib", "pillow"),
+    "sim": ("numpy", "scipy", "gmsh", "pyamg", "trimesh", "shapely", "networkx", "matplotlib", "pillow"),
     "all": None,
 }
 IMPORT_NAMES = {"pillow": "PIL"}
