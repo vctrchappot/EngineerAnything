@@ -345,45 +345,36 @@ def analyse(stl_path, profile=None, png=None, layer_step=None):
 
 
 def render_png(mesh, report, path):
-    """Iso + top view, overhang faces orange, findings marked (red = block, amber = warn)."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    """Iso + top views (z-buffer renderer), overhang faces orange, findings marked (red = block, amber = warn)."""
     import numpy as np
-    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    from PIL import ImageDraw
+
+    import preview
 
     limit = math.sin(math.radians(report["profile"]["overhang_deg"]))
-    normals = mesh.face_normals
-    light = np.clip(normals @ np.array([0.3, -0.4, 0.85]), 0.1, 1.0)
-    colors = np.column_stack([0.55 * light, 0.65 * light, 0.75 * light, np.ones(len(light))])
-    over = (normals[:, 2] < -limit) & (mesh.triangles_center[:, 2] > mesh.bounds[0][2] + 0.25)
-    colors[over] = [0.95, 0.55, 0.1, 1.0]
-    fig = plt.figure(figsize=(12, 6))
-    lo, hi = mesh.bounds
-    c, r = (lo + hi) / 2, (hi - lo).max() / 2
-    for i, (elev, azim, title) in enumerate(((25, -60, "iso"), (90, -90, "top"))):
-        ax = fig.add_subplot(1, 2, i + 1, projection="3d")
-        ax.computed_zorder = False  # keep finding markers on top of the faces
-        ax.add_collection3d(Poly3DCollection(mesh.vertices[mesh.faces], facecolors=colors, edgecolor="none",
-                                             zorder=1))
+    base = np.array(preview.hex_rgb("#8fa3b8"))
+    colors = np.tile(base, (len(mesh.faces), 1))
+    over = (mesh.face_normals[:, 2] < -limit) & (mesh.triangles_center[:, 2] > mesh.bounds[0][2] + 0.25)
+    colors[over] = preview.hex_rgb("#f39c12")
+    images = []
+    for view in ("iso", "top"):
+        img, info = preview.render([mesh], view, (700, 560), face_colors=[colors],
+                                   title=f"{view}: {Path(report['file']).name} -> {report['verdict']}")
+        draw = ImageDraw.Draw(img)
+        cam = preview.camera(view)
         for f in report["findings"]:
-            if "xy_mm" in f:
-                z = f.get("z_mm", (f.get("z_range") or [c[2]])[0])
-                color = "red" if f["severity"] == "block" else "darkorange"
-                ax.scatter([f["xy_mm"][0]], [f["xy_mm"][1]], [z], s=160, marker="X", color=color,
-                           edgecolors="black", depthshade=False, zorder=10)
-                ax.text(f["xy_mm"][0], f["xy_mm"][1], z + 0.04 * r, f["type"], color=color, zorder=11,
-                        fontsize=9, fontweight="bold")
-        ax.set_xlim(c[0] - r, c[0] + r)
-        ax.set_ylim(c[1] - r, c[1] + r)
-        ax.set_zlim(c[2] - r, c[2] + r)
-        ax.view_init(elev, azim)
-        ax.set_axis_off()
-        ax.set_title(title)
-    fig.suptitle(f"{Path(report['file']).name}: {report['verdict']} "
-                 f"({report['blocking_count']} block, {report['warning_count']} warn)")
+            if "xy_mm" not in f:
+                continue
+            z = f.get("z_mm", (f.get("z_range") or [mesh.bounds[0][2]])[0])
+            x, y, _ = preview.project([[f["xy_mm"][0], f["xy_mm"][1], z]], cam, info["frame"])
+            x, y = float(x[0]), float(y[0])
+            color = (210, 30, 30) if f["severity"] == "block" else (230, 140, 0)
+            draw.line([(x - 9, y - 9), (x + 9, y + 9)], fill=color, width=4)
+            draw.line([(x - 9, y + 9), (x + 9, y - 9)], fill=color, width=4)
+            draw.text((x + 12, y - 8), f"{f['type']} {f.get('span_mm', f.get('overhang_mm', ''))}", fill=color)
+        images.append(img)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=90)
-    plt.close(fig)
+    preview.sheet(images, 2, f"printability: {report['blocking_count']} block, {report['warning_count']} warn "
+                             "(orange faces: steeper than the overhang limit)").save(path)
     return str(path)

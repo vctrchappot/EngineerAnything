@@ -223,6 +223,20 @@ Rule: never a half-lap whose upper layer floats above the bed. Outputs per piece
 report (WP4), plus `bom-fasteners.json` and `split-report.json` (overlap must be 0 mm³, minimum distance between
 pieces = `--gap`). Exit `2` if a check fails. Python API: `split.split_part(part, bed, joint=..., ...)`.
 
+## `scripts/preview.py` (lightweight renderer)
+
+```bash
+preview.py OUT.png A.stl [B.step ...] [--views iso,top,front,right] [--size 900 700] [--explode 0.6] [--dims]     [--colors "#4c78a8,#f58518"] [--separate] [--title TEXT]
+critique.py contact-sheet OUT.png --mesh A.stl --mesh B.stl [--views iso,top,front,right] [--explode 0.5]
+```
+
+numpy z-buffer renderer with edges; no Blender, OpenGL or GPU. One sheet (2 columns) or one PNG per view
+(`--separate`). Prints JSON: files, renderer and per view `frame`, `pixels_covered`, `visible_pixels_per_part`
+and, with `--dims`, `dimensions_mm`. A part with 0 visible pixels in a view is fully hidden there. Python API:
+`preview.render(meshes, view, size, explode=, dims=, face_colors=)` returns `(PIL image, info)`;
+`preview.project(points, preview.camera(view), info["frame"])` maps world points to pixels for overlays.
+`contact-sheet` with `--mesh` uses this renderer when Blender is not involved; positional images are optional.
+
 ## `engineer-anything/scripts/checks.py`
 
 Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = engineering check failed, `1` = input/IO error).
@@ -258,7 +272,7 @@ python3 engineer-anything/benchmarks/run.py --bench rust-safety-actuator --outpu
 
 - **`scripts/fea_check.py`** — Real 3D linear-elasticity FEM (`Gmsh` STEP meshing + `SciPy` sparse solve + reaction equilibrium + `--convergence` 2× mesh refinement)
 - **`scripts/spice_check.py`** — Real `ngspice` DC/AC/transient batch simulator & JSON assertion verifier
-- **`scripts/critique.py`** — Automated FDM/CGI mesh DFM critic (`mesh`), 2×2 labeled multi-view image stitcher (`contact-sheet`), and adversarial Maker-Checker JSON review-contract validator (`review-contract`)
+- **`scripts/critique.py`** — Automated FDM/CGI mesh DFM critic (`mesh`), 2×2 labeled multi-view image stitcher (`contact-sheet`, renders meshes itself with `--mesh`), and adversarial Maker-Checker JSON review-contract validator (`review-contract`)
 - **`scripts/pcb_review.py`** — Pure-stdlib `.kicad_pcb` manufacturing DFM auditor (minimum trace width, via/THT drill & annular ring, board-edge copper clearance, silkscreen-over-pad)
 - **`scripts/eval_skills.py`** — Cross-client Agent-Skills frontmatter token-budget audit (~903 discovery tokens across 11 skills), progressive-disclosure body line limits, and bilingual EN/DE prompt-routing evaluator
 - **`scripts/cad_features.py`** — Reusable parametric `build123d` feature & COTS keepout primitives
