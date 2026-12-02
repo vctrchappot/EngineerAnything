@@ -1,0 +1,20 @@
+{
+  "clearance_m4": {
+    "volume_mm3": 3840.957
+  },
+  "nut_trap_m3_slot": {
+    "volume_mm3": 3741.837
+  },
+  "countersink_m3": {
+    "volume_mm3": 3893.657
+  },
+  "counterbore_m4": {
+    "volume_mm3": 3727.12
+  },
+  "heat_set_m3": {
+    "volume_mm3": 417.204
+  },
+  "rounded_union_r2": {
+    "volume_mm3": 1160.03
+  }
+}
