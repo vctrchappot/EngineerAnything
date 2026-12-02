@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "notes": [
+    "Units: E_mpa and strength_mpa in MPa, density in g/cm3, temperatures in degC.",
+    "FDM values are conservative typical values for printed parts (100 % infill coupons, XY direction), not raw resin data.",
+    "layer_strength_factor scales strength_mpa for tension across layers (Z / build direction). It varies strongly with nozzle temperature, layer height and cooling; verify with your filament TDS or a coupon test before relying on a margin.",
+    "Metals use yield strength; layer_strength_factor = 1.0 (isotropic)."
+  ],
+  "materials": {
+    "PLA": {
+      "process": "fdm",
+      "E_mpa": 3000, "nu": 0.36, "strength_mpa": 50, "layer_strength_factor": 0.6,
+      "density_g_cm3": 1.24, "glass_transition_c": 60, "max_service_temp_c": 50,
+      "slicer": {"nozzle_temp_c": 215, "bed_temp_c": 60, "fan_pct": 100},
+      "source": "Typical published values for printed PLA (manufacturer TDS ranges, e.g. Prusament/Polymaker); conservative"
+    },
+    "PETG": {
+      "process": "fdm",
+      "E_mpa": 2000, "nu": 0.38, "strength_mpa": 45, "layer_strength_factor": 0.65,
+      "density_g_cm3": 1.27, "glass_transition_c": 80, "max_service_temp_c": 65,
+      "slicer": {"nozzle_temp_c": 240, "bed_temp_c": 80, "fan_pct": 40},
+      "source": "Typical published values for printed PETG (manufacturer TDS ranges, e.g. Prusament/Polymaker); conservative"
+    },
+    "ASA": {
+      "process": "fdm",
+      "E_mpa": 1800, "nu": 0.35, "strength_mpa": 40, "layer_strength_factor": 0.6,
+      "density_g_cm3": 1.07, "glass_transition_c": 100, "max_service_temp_c": 85,
+      "slicer": {"nozzle_temp_c": 260, "bed_temp_c": 105, "fan_pct": 15},
+      "source": "Typical published values for printed ASA (manufacturer TDS ranges); conservative; enclosure recommended"
+    },
+    "ABS": {
+      "process": "fdm",
+      "E_mpa": 1900, "nu": 0.35, "strength_mpa": 38, "layer_strength_factor": 0.55,
+      "density_g_cm3": 1.04, "glass_transition_c": 105, "max_service_temp_c": 85,
+      "slicer": {"nozzle_temp_c": 250, "bed_temp_c": 100, "fan_pct": 10},
+      "source": "Typical published values for printed ABS (manufacturer TDS ranges); conservative; enclosure recommended"
+    },
+    "PA-CF": {
+      "process": "fdm",
+      "E_mpa": 4500, "nu": 0.35, "strength_mpa": 65, "layer_strength_factor": 0.5,
+      "density_g_cm3": 1.12, "glass_transition_c": 70, "max_service_temp_c": 120,
+      "slicer": {"nozzle_temp_c": 280, "bed_temp_c": 90, "fan_pct": 0, "notes": "hardened nozzle, dry filament"},
+      "source": "Typical published values for printed carbon-fibre polyamide (dry, XY); strongly moisture dependent; conservative"
+    },
+    "Al-6061-T6": {
+      "process": "cnc",
+      "E_mpa": 68900, "nu": 0.33, "strength_mpa": 276, "layer_strength_factor": 1.0,
+      "density_g_cm3": 2.70, "glass_transition_c": null, "max_service_temp_c": 150,
+      "source": "ASM / MatWeb aluminium 6061-T6 (yield strength)"
+    },
+    "Steel-S235": {
+      "process": "cnc",
+      "E_mpa": 210000, "nu": 0.30, "strength_mpa": 235, "layer_strength_factor": 1.0,
+      "density_g_cm3": 7.85, "glass_transition_c": null, "max_service_temp_c": 300,
+      "source": "EN 10025-2 S235 minimum yield strength (t <= 16 mm)"
+    }
+  }
+}

@@ -18,3 +18,5 @@ networkx==3.7
 gmsh==4.15.2
 # Contact sheets and PNG previews
 pillow==13.0.0
+# Optional: AMG-preconditioned CG in fea.py for models above 150k free DOFs (falls back to sparse LU)
+pyamg==5.4.1
