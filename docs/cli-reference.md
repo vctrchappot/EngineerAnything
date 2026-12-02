@@ -253,7 +253,7 @@ then balance. Each rail of the cross-section gets a support-free joint:
 
 Rule: never a half-lap whose upper layer floats above the bed. Outputs per piece STEP, STL and a printability
 report (WP4), plus `bom-fasteners.json` and `split-report.json` (overlap must be 0 mm³, minimum distance between
-pieces = `--gap`). Exit `2` if a check fails. Python API: `split.split_part(part, bed, joint=..., ...)`.
+pieces = `--gap`, at least one rail carries a joint (`rails_joined`; `--allow-butt` accepts butt joints only)). Exit `2` if a check fails. Python API: `split.split_part(part, bed, joint=..., ...)`.
 
 ## `scripts/preview.py` (lightweight renderer)
 
@@ -296,7 +296,15 @@ python3 engineer-anything/benchmarks/run.py --bench fea-3d-bracket --output /tmp
 python3 engineer-anything/benchmarks/run.py --bench studio-spice-blender --output /tmp/ea-studio
 python3 engineer-anything/benchmarks/run.py --bench carbon-drone-chassis --output /tmp/ea-drone
 python3 engineer-anything/benchmarks/run.py --bench rust-safety-actuator --output /tmp/ea-rust
+python3 engineer-anything/benchmarks/run.py --bench fdm-lid-display-mount --output /tmp/ea-lid
 ```
+
+`fdm-lid-display-mount` (no Docker) runs the whole v3.1 FDM chain on synthetic data:
+
+reference STL → `mesh_features` → parametric redesign with WP3 blocks → `preserve` → `fea.py` (SF ≥ 3) →
+`split.py` (180³) → printability → `engineer.py package` → `validate`/`manifest`.
+
+See `engineer-anything/benchmarks/fdm-lid-display-mount/README.md`.
 
 ---
 

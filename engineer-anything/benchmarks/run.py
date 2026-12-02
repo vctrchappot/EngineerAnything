@@ -37,6 +37,7 @@ ALL_BENCHMARKS = (
     "carbon-drone-chassis",
     "rust-safety-actuator",
     "mcu-env-node",
+    "fdm-lid-display-mount",
 )
 NO_DOCKER_BENCHMARKS = (
     "fdm-bracket",
@@ -49,6 +50,7 @@ NO_DOCKER_BENCHMARKS = (
     "aerodynamic-fan-duct",
     "carbon-drone-chassis",
     "rust-safety-actuator",
+    "fdm-lid-display-mount",
 )
 ALL_GATES = (
     "requirements", "architecture",
@@ -1802,6 +1804,129 @@ def bench_mcu_env_node(out_root, cad_py, cad_versions, docker_image, docker_vers
     }
 
 
+LID_DIR = BENCH_DIR / "fdm-lid-display-mount"
+
+
+def bench_fdm_lid_display_mount(out_root, cad_py, cad_versions, skip_repro):
+    """v3.1 FDM chain: reference STL -> parametric redesign -> preserve -> FEM -> split -> printability -> package."""
+    proj = out_root / "fdm-lid-display-mount"
+    params = json.loads((LID_DIR / "params.json").read_text(encoding="utf-8"))
+    bed = [float(v) for v in params["printer_bed_mm"]]
+    run_engineer("init", proj, "--disciplines", "mechanical-cad,additive-manufacturing,engineering-simulation",
+                 "--bed", *bed, "--material", params["material"])
+    interfaces = json.loads((proj / "interfaces.json").read_text(encoding="utf-8"))
+    interfaces["fabrication"]["fdm"]["parts"] = ["exports/pieces/*.stl", "deliverables/**/1_print_STL/*.stl"]
+    write_json(proj / "interfaces.json", interfaces)
+    src, reports, exports = proj / "src", proj / "reports", proj / "exports"
+    src.mkdir()
+    for name in ("params.json", "reference.py", "redesign.py", "loads.json"):
+        shutil.copy2(LID_DIR / name, src / name)
+
+    # (a) reference STL and its features
+    run_cmd([cad_py, str(LID_DIR / "reference.py"), str(proj / "reference"), "--params", str(src / "params.json")])
+    ref_stl = proj / "reference" / "reference.stl"
+    run_cmd([cad_py, str(SCRIPTS_DIR / "mesh_features.py"), "analyse", str(ref_stl), "--output",
+             str(reports / "reference-features.json")])
+    # (b) parametric redesign with WP3 blocks
+    mono = exports / "monolith"
+    design = json.loads(run_cmd([cad_py, str(LID_DIR / "redesign.py"), str(mono), "--params", str(src / "params.json")]).stdout)
+    if not (design["valid"] and design["solids"] == 1):
+        raise RuntimeError(f"Redesign is not one valid solid: {design}")
+    # required features preserved (WP5)
+    proc = run_cmd([cad_py, str(SCRIPTS_DIR / "mesh_features.py"), "preserve", "--reference", str(ref_stl),
+                    "--candidate", str(mono / "mount.stl"), "--features", "holes,patterns",
+                    "--output", str(reports / "preserve.json")], check=False)
+    preserve = json.loads((reports / "preserve.json").read_text(encoding="utf-8"))
+    if proc.returncode != 0 or preserve["verdict"] != "pass":
+        raise RuntimeError(f"Hole patterns not preserved: {preserve}")
+    # (c) FEM under the defined load cases (WP2)
+    proc = run_cmd([cad_py, str(SCRIPTS_DIR / "fea.py"), str(mono / "mount.step"), "--loads", str(src / "loads.json"),
+                    "--output", str(reports / "fea.json")], check=False)
+    fea = json.loads((reports / "fea.json").read_text(encoding="utf-8"))
+    min_sf = min(c["safety_factor"] for c in fea["load_cases"])
+    if proc.returncode != 0 or not fea["pass"] or min_sf < 3.0:
+        raise RuntimeError(f"FEM criteria failed (min SF {min_sf}): {proc.stderr[-500:]}")
+    # (d) split for the build volume (WP6) + (e) printability of every piece (WP4). The 18 x 8 mm rails are too
+    # flat for tab + cross screw, so the halves lock with in-plane dovetails; display and lid screws splice them.
+    proc = run_cmd([cad_py, str(SCRIPTS_DIR / "split.py"), str(mono / "mount.step"), "--bed", *map(str, bed),
+                    "--gap", "0.2", "--joint", "dovetail", "--out", str(exports / "pieces"), "--profile", str(proj)],
+                   check=False)
+    split = json.loads(proc.stdout)
+    if proc.returncode != 0 or not split["pass"]:
+        raise RuntimeError(f"Split failed: {split.get('checks')}")
+    for piece in split["pieces"]:
+        if piece["printability"]["blocking"] or not piece["printability"]["bed_fit"]["fits"]:
+            raise RuntimeError(f"Piece {piece['name']} not printable: {piece['printability']['findings']}")
+        if any(v > b for v, b in zip(piece["bbox_mm"], bed)):
+            raise RuntimeError(f"Piece {piece['name']} {piece['bbox_mm']} exceeds {bed}")
+    # (f) print-ready package with screw list (WP9)
+    package = run_engineer("package", proj, "--lang", "en", "--source", "reports/*.json")
+    readme = (Path(package["package"]) / "README.md").read_text(encoding="utf-8")
+    if not package["pass"] or "DIN 7991" not in readme or "DIN 934" not in readme:
+        raise RuntimeError(f"Package incomplete: {package['gate_failures']}")
+    write_json(reports / "package.json", {k: package[k] for k in ("package", "parts", "fasteners", "pass")})
+
+    repro_report = {"skipped": skip_repro}
+    if not skip_repro:
+        with tempfile.TemporaryDirectory(prefix="repro-lid-") as tmp:
+            again = json.loads(run_cmd([cad_py, str(LID_DIR / "redesign.py"), tmp, "--params", str(src / "params.json")]).stdout)
+            if again != design:
+                raise RuntimeError("Lid mount redesign reproducibility mismatch")
+            repro_report = {"clean_rebuild_match": True, "tools": cad_versions}
+    write_json(reports / "reproducibility.json", repro_report)
+
+    fdm = split["pieces"]
+    n_parts = len(package["parts"])
+    product = {
+        "revision": "1.0.0", "domain": "hybrid",
+        "disciplines": ["mechanical-cad", "additive-manufacturing", "engineering-simulation"],
+        "physical_deliverable": True, "processes": ["fdm"], "firmware": False,
+        "requirements": [
+            {"id": "REQ-001", "statement": "Redesign keeps the lid pattern (4x M3, 212x132) and the display pattern (4x M4, 75x75) of the reference part.", "criterion": "mesh_features preserve: every hole within 0.05 mm position and diameter", "source": "Reference STL", "method": "mesh_features.py preserve", "critical": True, "stage": "digital"},
+            {"id": "REQ-002", "statement": "Every printed part fits a 180x180x180 mm build volume.", "criterion": "fdm gate: all print parts fit", "source": "Printer profile", "method": "split.py + engineer.py validate", "critical": True, "stage": "digital"},
+            {"id": "REQ-003", "statement": "No blocking printability findings on any printed part.", "criterion": "critique printability: 0 blocking findings per piece", "source": "FDM rules", "method": "split.py (printability per piece)", "critical": True, "stage": "digital"},
+            {"id": "REQ-004", "statement": "Safety factor >= 3 for the 1.2 kg display under 10 g shocks and a 2 N*m tilting moment.", "criterion": "fea.py: min SF >= 3 over all load cases, equilibrium < 1e-6", "source": "Load cases (loads.json)", "method": "fea.py Tet10", "critical": True, "stage": "digital"},
+            {"id": "REQ-005", "statement": "Print-ready package with screw list is built by one command.", "criterion": "engineer.py package pass, README lists screws and nuts", "source": "Release", "method": "engineer.py package", "critical": True, "stage": "digital"},
+        ],
+        "assumptions": ["Display inserts accept >= 6 mm of M4 thread engagement.", "Lid is 3 mm thick with countersinks for DIN 7991 M3."],
+        "unknowns": [],
+        "preferences": ["PETG, 0.4 mm nozzle, support-free"],
+    }
+    gates = base_gates({
+        "asset": "Functional printed part", "resin": "FDM only", "subtractive": "FDM only",
+        "electrical": "Pure mechanical", "integrity": "Pure mechanical", "firmware": "No firmware", "software": "No software",
+    })
+    gates["requirements"] = pass_entry("Spec review", "5 measurable requirements", ["requirements/product.json"])
+    gates["architecture"] = pass_entry("Load-path redesign", "Frame with display bars; lid screws along Z into nut traps", ["src/redesign.py", "exports/monolith/mount-report.json"])
+    gates["geometry"] = pass_entry("build123d", f"1 valid solid, {design['volume_mm3']} mm3", ["exports/monolith/mount.step", "exports/monolith/mount.stl"])
+    gates["dimensions"] = pass_entry("mesh_features preserve", f"{preserve['checked']} checks, {preserve['failed']} failed", ["reports/preserve.json", "reports/reference-features.json"])
+    gates["assembly"] = pass_entry("split.py", f"{split['rails_joined']} {split['joint']} joints, overlap {split['overlap_mm3']} mm3, gap {split['min_gap_mm']} mm", ["exports/pieces/split-report.json"])
+    gates["material"] = pass_entry("materials.json PETG", "E, strength and layer factor from the preset", ["reports/fea.json"])
+    gates["fdm"] = pass_entry("split.py + printability", f"{len(fdm)} pieces, 0 blocking findings, all fit {bed}", ["exports/pieces/split-report.json"])
+    gates["simulation"] = pass_entry("fea.py Tet10", f"min SF {min_sf} >= 3 over {len(fea['load_cases'])} load cases", ["reports/fea.json"])
+    gates["safety"] = pass_entry("Load cases", "10 g shock in X/Y/Z and 2 N*m moment with SF >= 3", ["reports/fea.json", "test-plan.md"])
+    gates["manufacturing"] = pass_entry("engineer.py package", f"{n_parts} print STLs, screw list in README", ["reports/package.json"])
+    gates["reproducibility"] = pass_entry("Clean rebuild", "Identical redesign report", ["reports/reproducibility.json"])
+    validation = {
+        "revision": "1.0.0", "state": "digital",
+        "requirements": {
+            "REQ-001": pass_entry("mesh_features.py preserve", "all holes and patterns preserved", ["reports/preserve.json"]),
+            "REQ-002": pass_entry("split.py + validate", f"pieces {[p['bbox_mm'] for p in fdm]}", ["exports/pieces/split-report.json"]),
+            "REQ-003": pass_entry("printability", "0 blocking findings", ["exports/pieces/split-report.json"]),
+            "REQ-004": pass_entry("fea.py", f"min SF {min_sf}", ["reports/fea.json"]),
+            "REQ-005": pass_entry("engineer.py package", "README with screw list", ["reports/package.json"]),
+        },
+        "gates": gates, "physical_test_plan": "test-plan.md",
+    }
+    result = finalize_project(proj, product, validation, None, ["Item,Description,Qty", "1,Lid display mount (2 printed pieces),1"],
+                              "# Assembly\nSee deliverables/*/README.md (generated by engineer.py package).",
+                              "# Test plan\n- Shake test 10 g with a 1.2 kg dummy display; check the joints.")
+    if result["validation"].get("gate_failures"):
+        raise RuntimeError(f"validate gate failures: {result['validation']['gate_failures']}")
+    return {"project": str(proj), "min_safety_factor": min_sf, "pieces": [p["bbox_mm"] for p in fdm],
+            "fasteners": package["fasteners"], **result}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Output directory (defaults to fresh temp dir)")
@@ -1816,7 +1941,7 @@ def main():
     if "hybrid-enclosure" in selected and "pcb-divider" not in selected:
         selected = ("pcb-divider", *selected)
 
-    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "rugged-lora-enclosure", "aerodynamic-fan-duct", "fea-3d-bracket", "studio-spice-blender", "carbon-drone-chassis", "mcu-env-node") for b in selected)
+    need_cad = any(b in ("fdm-bracket", "sla-relief", "image-plate", "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate", "rugged-lora-enclosure", "aerodynamic-fan-duct", "fea-3d-bracket", "studio-spice-blender", "carbon-drone-chassis", "mcu-env-node", "fdm-lid-display-mount") for b in selected)
     need_docker = not args.no_docker and any(b in ("fdm-bracket", "sla-relief", "pcb-divider", "hybrid-enclosure", "fea-3d-bracket", "studio-spice-blender", "mcu-env-node") for b in selected)
 
     cad_py, cad_versions = resolve_cad_python(args.cad_python) if need_cad else (None, {})
@@ -1865,6 +1990,8 @@ def main():
             results[name] = bench_rust_safety_actuator(out_root, args.skip_repro)
         elif name == "mcu-env-node":
             results[name] = bench_mcu_env_node(out_root, cad_py, cad_versions, active_docker, docker_versions, args.skip_repro)
+        elif name == "fdm-lid-display-mount":
+            results[name] = bench_fdm_lid_display_mount(out_root, cad_py, cad_versions, args.skip_repro)
 
     summary = {
         "date": today_iso(),
