@@ -1,4 +1,4 @@
-"""End-to-end integration test executing all 15 EngineerAnything benchmarks (as far as local images allow)."""
+"""End-to-end integration test executing all 16 EngineerAnything benchmarks (as far as local images allow)."""
 import json
 import os
 import shutil
@@ -50,14 +50,14 @@ class BenchmarkIntegrationTests(unittest.TestCase):
                     "fdm-bracket", "sla-relief", "image-plate", "cgi-fighter-jet",
                     "cnc-mounting-plate", "embedded-control-system",
                     "rugged-lora-enclosure", "aerodynamic-fan-duct",
-                    "carbon-drone-chassis", "rust-safety-actuator",
+                    "carbon-drone-chassis", "rust-safety-actuator", "fdm-lid-display-mount",
                 ]
             elif mode == "bench":
                 expected = [
                     "fdm-bracket", "sla-relief", "image-plate", "pcb-divider",
                     "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
                     "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
-                    "carbon-drone-chassis", "rust-safety-actuator",
+                    "carbon-drone-chassis", "rust-safety-actuator", "fdm-lid-display-mount",
                 ]
                 for b in expected:
                     cmd.extend(["--bench", b])
@@ -67,7 +67,7 @@ class BenchmarkIntegrationTests(unittest.TestCase):
                     "hybrid-enclosure", "cgi-fighter-jet", "cnc-mounting-plate",
                     "embedded-control-system", "rugged-lora-enclosure", "aerodynamic-fan-duct",
                     "fea-3d-bracket", "studio-spice-blender",
-                    "carbon-drone-chassis", "rust-safety-actuator",
+                    "carbon-drone-chassis", "rust-safety-actuator", "fdm-lid-display-mount",
                 ]
                 if _has_firmware_image():
                     expected.append("mcu-env-node")

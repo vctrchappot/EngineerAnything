@@ -1,0 +1,21 @@
+{
+  "description": "Lid display mount: frame screwed to the lid (top face) through the M3 lid pattern, 1.2 kg display on the M4 pattern. Synthetic load cases: 10 g shock in each axis plus a 2 N*m tilting moment.",
+  "material": "PETG",
+  "layer_axis": "z",
+  "mesh_size_mm": 4.0,
+  "element_order": 2,
+  "supports": [
+    {
+      "name": "lid contact around the M3 screws (top face)",
+      "fix": "xyz",
+      "selector": {"type": "annulus", "centers": [[-106, -66], [106, -66], [-106, 66], [106, 66]], "r_in": 1.6, "r_out": 6.0, "z": "max", "tol": 0.05}
+    }
+  ],
+  "load_cases": [
+    {"name": "shock 10 g along X", "loads": [{"selector": {"type": "cylinder_wall", "centers": [[-37.5, -37.5], [37.5, -37.5], [-37.5, 37.5], [37.5, 37.5]], "r": 2.25, "tol": 0.15}, "force_n": [118, 0, 0]}]},
+    {"name": "shock 10 g along Y", "loads": [{"selector": {"type": "cylinder_wall", "centers": [[-37.5, -37.5], [37.5, -37.5], [-37.5, 37.5], [37.5, 37.5]], "r": 2.25, "tol": 0.15}, "force_n": [0, 118, 0]}]},
+    {"name": "shock 10 g away from the lid", "loads": [{"selector": {"type": "cylinder_wall", "centers": [[-37.5, -37.5], [37.5, -37.5], [-37.5, 37.5], [37.5, 37.5]], "r": 2.25, "tol": 0.15}, "force_n": [0, 0, -118]}], "max_displacement_mm": 2.0},
+    {"name": "tilting moment 2 N*m", "loads": [{"selector": {"type": "cylinder_wall", "centers": [[-37.5, -37.5], [37.5, -37.5], [-37.5, 37.5], [37.5, 37.5]], "r": 2.25, "tol": 0.15}, "moment_nm": [0, 2, 0]}]}
+  ],
+  "criteria": {"min_safety_factor": 3.0, "max_equilibrium_error": 1e-6}
+}
