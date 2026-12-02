@@ -23,6 +23,12 @@ All notable changes to **EngineerAnything** are documented in this file.
   factor, glass transition, density, slicer hints and source. Template load file `assets/fea/bracket-two-patterns.loads.json`.
 - `tests/test_fea.py` (9 tests): cantilever vs Euler–Bernoulli < 5 %, 3-case plate with holes (~40k Tet4) < 30 s,
   equilibrium < 1e-6, selectors, presets, variants, singular supports, Tet10 MSH parser, wrapper contract, STL input.
+- **WP3 – fastener and FDM building blocks:** `assets/fasteners.json` (ISO 273, ISO 4762, DIN 7991/965, ISO 7380,
+  DIN 934/985, Ruthex, standard lengths, M2–M6); `scripts/fdm_rules.py` (stdlib: walls as n × line width, layer
+  snapping, 45° chamfer, bridge/overhang limits, `screw_length` with reasoning); `cad_features.py` gains
+  `clearance_hole`, `nut_trap` (side slot, bridge check), `countersink`, `counterbore`, `rounded_union` (pre-checks
+  islands and gaps < 2r) and a `FastenerBOM` that every block fills. Example `assets/examples/plate_nut_traps.py`,
+  STL fixtures + `tests/test_cad_blocks.py` (11 tests; measured diameters vs catalogue).
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed

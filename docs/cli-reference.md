@@ -124,6 +124,29 @@ fea.py --list-materials
 
 `fea_check.py` keeps its CLI and JSON contract as a thin wrapper (cantilever load file, Tet4 by default, `--order 2`).
 
+## Python building blocks: `scripts/cad_features.py` + `scripts/fdm_rules.py`
+
+Fastener and FDM features for build123d models (metric M2–M6, catalogue in
+[`assets/fasteners.json`](../engineer-anything/assets/fasteners.json): ISO 273 clearance, ISO 4762 / DIN 7991 /
+ISO 7380 heads, DIN 934/985 nuts, Ruthex inserts, standard lengths). All return **cutting solids** and take
+their tolerances as parameters.
+
+| Function | Purpose |
+| --- | --- |
+| `clearance_hole(size, x, y, z_top, depth, fit="medium", extra=0)` | ISO 273 fine/medium hole |
+| `nut_trap(size, x, y, z, slot_dir=None, kind="din934", clearance=0.2, max_bridge_mm=None)` | hex pocket, optional side slot (`+x/-x/+y/-y`); slot roof bridge checked |
+| `countersink(size, x, y, z_top, depth, clamp_mm=None, nut=True)` | 90° DIN 7991 seat + hole, head flush |
+| `counterbore(size, x, y, z_top, depth, standard="iso4762")` | cylindrical head seat + hole |
+| `heat_set_boss(x, y, z, height, size)` | boss + pilot hole for a heat-set insert |
+| `screw_length(size, clamp_mm, nut=True, engagement_mm=None)` | shortest standard length with reasoning (nut fully engaged + 2 pitches, or ≥ 1×d) |
+| `rounded_union(faces, r, gap_policy="error")` | 2D union with inner radius r; names shapes that do not touch or would be bridged |
+| `fdm_rules.wall_thickness / snap_wall / snap_layers / chamfer_for_overhang / bridge_ok` | walls as n × line width, Z on layers, 45° chamfers, bridge limits |
+
+Every block records its hardware in `cad_features.BOM`; `BOM.write_json("exports/bom-fasteners.json")` produces
+the list that `engineer.py package` puts into the README. Example:
+[`assets/examples/plate_nut_traps.py`](../engineer-anything/assets/examples/plate_nut_traps.py) (4 nut traps +
+4 countersinks → STEP, STL, BOM).
+
 ## `engineer-anything/scripts/checks.py`
 
 Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = engineering check failed, `1` = input/IO error).
