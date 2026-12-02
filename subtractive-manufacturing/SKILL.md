@@ -31,3 +31,5 @@ Deliver machinable or cut-ready geometry with realistic tool access, corner radi
 ## Safety & authorization boundary
 
 Require explicit user authorization before uploading private CAD/DXF files to fabrication portals (SendCutSend, JLCNC, PCBWay), requesting paid quotes, ordering parts, or executing G-code on any CNC/laser machine. Never bypass spindle, interlock, or soft-limit safeties.
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

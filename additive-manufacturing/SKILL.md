@@ -1,6 +1,6 @@
 ---
 name: additive-manufacturing
-description: Prepare, slice, inspect, and validate parts for FDM and SLA/MSLA 3D printing. Use for print orientation, wall/clearance/overhang checks, pinned slicer profiles, G-code and .sl1 slice auditing, unsupported island and suction-cup cavity detection, and post-processing plans.
+description: Prepare, slice, inspect, and validate parts for FDM and SLA/MSLA 3D printing. Use for print orientation, wall/clearance/overhang checks, pinned slicer profiles, G-code and .sl1 slice auditing, unsupported island and suction-cup cavity detection, build-volume splits, and print packages with screw lists.
 compatibility: Local shell and a supported slicer CLI (PrusaSlicer, OrcaSlicer, Bambu Studio, or UVtools). Machine dispatch requires explicit user authorization.
 metadata:
   version: "1.0.0"
@@ -22,6 +22,9 @@ Translate verified 3D meshes into reproducible, machine-compatible slicer output
 - Slice with native CLI (`prusa-slicer --load profile.ini --export-gcode` or equivalent `orca-slicer`).
 - Audit generated G-code for non-empty extrusion, expected layer count, Z height matching part height, nozzle/bed temperatures, filament mass/length, and estimated print duration.
 - Recommend fit/clearance test coupons before committing long prints or tight mating interfaces.
+- Printer/material profile lives in `interfaces.json → fabrication.fdm` (`engineer.py init --bed X Y Z --material PETG`); ask the user while `confirmed` is false.
+- Prove printability per part: `critique.py printability PART.stl --profile PROJECT` (islands and floating cantilevers block; bridges, overhangs, thin walls warn). Oversize parts: `split.py`.
+- Release with `engineer.py package PROJECT --lang de|en [--slice]`: numbered print STLs, STEP, sources, slicer INI, README with screw/nut list, weights, assumptions. Rules: `engineer-anything/references/fdm-design-rules.md`.
 
 ## SLA / MSLA resin workflow
 
@@ -37,3 +40,5 @@ Translate verified 3D meshes into reproducible, machine-compatible slicer output
 ## Safety boundary
 
 Slicing and auditing files are offline digital actions. **Never connect to, heat, home, or dispatch a job to a physical printer without explicit user authorization**, and never disable thermal or motion safety interlocks. When a job is authorized, dispatch it only through `engineer-anything/scripts/adapters/printer_link.py`, which enforces `--authorize`, the G-code preflight, the ready-state check and the audit log (see `engineer-anything/references/additive.md`).
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

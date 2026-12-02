@@ -23,3 +23,5 @@ Unify mechanical kinematics, actuator sizing, power electronics, sensors, embedd
 5. **Engineer fail-safe motion safety.**
    - Include hardware emergency stop (E-stop removing actuator power independently of software), hardware/software joint limits, communication watchdog timeout to safe state, current/thermal cutoffs, and pinch-point guarding.
    - Require explicit operator authorization and unobstructed physical workspace checks before energizing any real actuator.
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

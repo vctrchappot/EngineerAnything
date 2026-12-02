@@ -26,3 +26,5 @@ Produce reproducible, pinned firmware builds with clear hardware-interface contr
 ## Safety and authorization boundary
 
 Building and simulating firmware are offline digital actions. **Require explicit user authorization before flashing, erasing, locking fuses/eFuses, or operating connected actuators/hardware.** Never bypass watchdog, current-limit, thermal, or hardware safety interlocks.
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).
