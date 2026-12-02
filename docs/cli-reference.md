@@ -188,6 +188,25 @@ mesh_features.py preserve --reference orig.stl --candidate new.stl [--features h
   patterns compare count, diameter and centre-to-centre distances; outline compares size. Exit `2` = a required
   feature is missing or moved.
 
+## `engineer-anything/scripts/split.py`
+
+```bash
+split.py part.step [--bed 180 180 180 | --profile PROJECT] [--joint tab|dovetail|pins] [--axis auto|x|y]     [--at MM] [--splice-zone MIN MAX] [--gap 0.2] [--size M3] [--tab-thickness 4] [--tab-length 16] [--out DIR]
+```
+
+Splits a part (print orientation, Z up) that exceeds the build volume with one vertical cut. Feasible positions
+keep every piece plus the joint inside the bed; positions whose cut **or joint** would hit a vertical hole are
+rejected; the rest are ranked by `--splice-zone` (where another part bridges the joint), smallest cross-section,
+then balance. Each rail of the cross-section gets a support-free joint:
+
+- `tab`: vertical tab into a through-slot, horizontal cross screw in a 45° teardrop hole, flat-top hex nut pocket;
+- `dovetail`: in-plane dovetail key over the rail height;
+- `pins`: horizontal dowel holes (teardrop), ISO 2338 pins in the BOM.
+
+Rule: never a half-lap whose upper layer floats above the bed. Outputs per piece STEP, STL and a printability
+report (WP4), plus `bom-fasteners.json` and `split-report.json` (overlap must be 0 mm³, minimum distance between
+pieces = `--gap`). Exit `2` if a check fails. Python API: `split.split_part(part, bed, joint=..., ...)`.
+
 ## `engineer-anything/scripts/checks.py`
 
 Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = engineering check failed, `1` = input/IO error).
