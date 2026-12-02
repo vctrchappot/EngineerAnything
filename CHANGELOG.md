@@ -51,6 +51,13 @@ All notable changes to **EngineerAnything** are documented in this file.
   `printability` and `split.py` read the same profile. `tools.json`: verified winget IDs for PrusaSlicer,
   OrcaSlicer, Blender, KiCad and gmsh, scoop `extras/` names, default Windows/macOS install paths (globs).
   `tests/test_fdm_profile.py`.
+- **WP8 – `scripts/preview.py`:** lightweight renderer without Blender or a GPU (numpy z-buffer, vectorised
+  barycentric rasterizer, image-space silhouette/crease/depth-step edges, 2× supersampling). Views
+  `iso/top/bottom/front/back/right/left`, exploded view (`--explode`), overall dimension overlay (`--dims`),
+  per-part colours and per-face colours, JSON with visible pixels per part. `critique.py contact-sheet --mesh A.stl
+  --mesh B.stl` renders through it (no Blender needed), and the `printability --png` evidence now uses it (orange
+  overhang faces, projected finding markers). `tests/test_preview.py`: 4 parts on a large base plate render
+  without occlusion errors (hidden from below, rear parts hidden in the front view).
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed

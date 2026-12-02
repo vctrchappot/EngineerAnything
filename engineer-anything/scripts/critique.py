@@ -198,7 +198,11 @@ def main():
 
     pc = sub.add_parser("contact-sheet", help="Stitch multi-angle renders into one 2x2 inspection PNG")
     pc.add_argument("output", type=Path)
-    pc.add_argument("images", nargs="+", type=Path)
+    pc.add_argument("images", nargs="*", type=Path)
+    pc.add_argument("--mesh", action="append", type=Path, default=[],
+                    help="Render these meshes with the built-in z-buffer renderer (no Blender needed) instead of images")
+    pc.add_argument("--views", default="iso,top,front,right")
+    pc.add_argument("--explode", type=float, default=0.0)
     pc.add_argument("--title", default="EngineerAnything Visual Critique Sheet")
     pc.add_argument("--subtitle", default="")
 
@@ -222,7 +226,22 @@ def main():
             res = validate_review_contract(args.review)
             ok = res["pass"]
         else:
-            res = build_contact_sheet(args.images, args.output, args.title, args.subtitle)
+            if args.mesh:
+                import shutil
+                import tempfile
+                import preview
+                tmp = Path(tempfile.mkdtemp(prefix="ea-sheet-"))
+                rendered = preview.render_files(tmp / "view.png", args.mesh,
+                                                [v.strip() for v in args.views.split(",") if v.strip()],
+                                                explode=args.explode, dims=True, separate=True)
+                images = [Path(f) for f in rendered["files"]] + list(args.images)
+                res = build_contact_sheet(images, args.output, args.title, args.subtitle)
+                res["renderer"] = rendered["renderer"] + ("" if shutil.which("blender") else " (Blender not found)")
+                shutil.rmtree(tmp, ignore_errors=True)
+            elif args.images:
+                res = build_contact_sheet(args.images, args.output, args.title, args.subtitle)
+            else:
+                raise ValueError("contact-sheet needs images or --mesh")
             ok = res["pass"]
         print(json.dumps(res, indent=2))
         if not ok:
