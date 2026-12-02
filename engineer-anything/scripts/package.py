@@ -58,6 +58,8 @@ TEXT = {
         "check the critical dimensions.", "a_nuts": "Press the nuts into their nut traps ({items}).",
         "a_inserts": "Melt in the heat-set inserts with a soldering iron at the insert temperature ({items}).",
         "a_join": "Join {a} and {b} at the split ({joint} joint); fasten with {hw}.",
+        "a_join_free": "Join {a} and {b} at the split ({joint} joint, no fasteners); the parts screwed across "
+        "the joint hold it together.",
         "a_screws": "Fit the screws ({items}); tighten by hand, do not crush the printed layers.",
         "a_check": "Check fit and function against the requirements; record the result in `validation.json`.",
         "weights": "Weights", "weights_note": "Solid = volume × density. Estimated print = perimeters and "
@@ -85,6 +87,8 @@ TEXT = {
         "Brim/Skirt entfernen und kritische Maße prüfen.", "a_nuts": "Muttern in die Mutterntaschen drücken ({items}).",
         "a_inserts": "Gewindeeinsätze mit dem Lötkolben bei Einsatztemperatur einschmelzen ({items}).",
         "a_join": "{a} und {b} an der Trennstelle verbinden ({joint}-Verbindung); mit {hw} sichern.",
+        "a_join_free": "{a} und {b} an der Trennstelle verbinden ({joint}-Verbindung, ohne Verbindungselemente); "
+        "die über die Fuge verschraubten Teile halten sie zusammen.",
         "a_screws": "Schrauben einsetzen ({items}); handfest anziehen, die Druckschichten nicht quetschen.",
         "a_check": "Passung und Funktion gegen die Anforderungen prüfen; Ergebnis in `validation.json` festhalten.",
         "weights": "Gewichte", "weights_note": "Massiv = Volumen × Dichte. Druck geschätzt = Perimeter und Deck-/"
@@ -302,7 +306,7 @@ def _assembly(t, bom, splits, parts):
         steps.append(t["a_inserts"].format(items=", ".join(_item_label(r, t) for r in inserts)))
     if nuts:
         steps.append(t["a_nuts"].format(items=", ".join(_item_label(r, t) for r in nuts)))
-    names = {Path(p["source"]).stem: p["file"] for p in parts}
+    names = {Path(p["source"]).stem: f"`{Path(p['file']).name}`" for p in parts}
     for rep in splits:
         pieces = [Path(p.get("stl", "")).stem for p in rep.get("pieces", [])]
         if len(pieces) == 2:
@@ -311,8 +315,9 @@ def _assembly(t, bom, splits, parts):
             for h in rep.get("hardware", []):
                 size = h.get("size", "") + (f"×{h['length_mm']:g}" if h.get("length_mm") else "")
                 hw[f"{t['kind'].get(h.get('kind'), h.get('kind'))} {h.get('standard', '')} {size}".strip()] += 1
-            hw_txt = ", ".join(f"{q}× {h}" for h, q in hw.items()) or "—"
-            steps.append(t["a_join"].format(a=a, b=b, joint=rep.get("joint", "tab"), hw=hw_txt))
+            hw_txt = ", ".join(f"{q}× {h}" for h, q in hw.items())
+            steps.append(t["a_join" if hw_txt else "a_join_free"].format(a=a, b=b, joint=rep.get("joint", "tab"),
+                                                                         hw=hw_txt))
     if screws:
         steps.append(t["a_screws"].format(items=", ".join(_item_label(r, t) for r in screws)))
     steps.append(t["a_check"])

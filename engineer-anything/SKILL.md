@@ -3,7 +3,7 @@ name: engineer-anything
 description: Universal modular engineering master skill for conceiving, designing, simulating, verifying, revising, and manufacturing almost any technical, digital, or physical project. Use for 3D CGI/VFX assets (After Effects, Blender, glTF, USD), parametric CAD, reverse engineering, FDM/SLA/CNC manufacturing, electronics and PCBs, embedded firmware, control software and web interfaces, robotics/mechatronics, engineering simulations, and complete interdisciplinary products.
 compatibility: Local shell and Python 3.10+ for bundled orchestration and verification utilities. Install only the native tools required by active project disciplines.
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
   brand: "EngineerAnything"
 ---
 
