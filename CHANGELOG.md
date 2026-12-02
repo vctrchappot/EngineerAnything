@@ -34,6 +34,11 @@ All notable changes to **EngineerAnything** are documented in this file.
   overhangs, thin walls < 2 lines, bed contact, build-volume fit with rotation about Z, volume and solid mass; JSON
   plus optional PNG; profile from `interfaces.json`. Fixtures (floating half-lap, 4×36 mm rib over a window,
   nut trap, 45° ledge) and `tests/test_printability.py` (5 tests).
+- **WP5 – `scripts/mesh_features.py`:** `analyse` (bodies, Z levels, steps, round holes with chord-bias-free circle
+  fit, depth/through/blind, rectangular and free hole patterns with pitch, c-c distances and symmetry, outline and
+  corner radius, sections) and `preserve --reference --candidate --features holes,patterns,outline` (exit 2 on a
+  missing/moved feature). Fixtures with design truth; `tests/test_mesh_features.py` (holes within ±0.02 mm, a 0.2 mm
+  shift fails).
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed
