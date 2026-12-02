@@ -35,6 +35,9 @@ command that persists `HARDWARE_CAD_PYTHON` (`setx` on Windows, `export` elsewhe
 import check fails.
 
 Profiles: `cad` (build123d, trimesh, shapely, ezdxf, ...), `sim` (gmsh, SciPy, trimesh, shapely), `all`.
+`render` is a separate environment: Python 3.11 + `bpy==4.5.*` (Blender as a Python module, no system install)
+in `~/.engineer-anything/render-venv`; `EA_RENDER_PYTHON` overrides it. `doctor` reports it under `render_python`
+(interpreter and `bpy` version) and recommends the command when it is missing.
 
 ### `discover`
 
@@ -269,6 +272,25 @@ and, with `--dims`, `dimensions_mm`. A part with 0 visible pixels in a view is f
 `preview.project(points, preview.camera(view), info["frame"])` maps world points to pixels for overlays.
 `contact-sheet` with `--mesh` uses this renderer when Blender is not involved; positional images are optional.
 
+## `scripts/blender_studio.py --scene` (product renderings)
+
+```bash
+blender_studio.py --scene scene.json --output-dir DIR [--quality draft|final] [--shots hero,open,...]
+                  [--width PX] [--samples N] [--device auto|cpu|gpu] [--checks-only] [--skip-draft-check]
+render_scene.py scene.json        # validate a scene without Blender, print fastener counts
+```
+
+Presentation renderings in Cycles from a scene file (parts, material presets, explosion offsets, helper bodies,
+labels, shots `hero`, `open`, `exploded`, `detail`, `print-beds`). Screws, nuts and inserts are built from
+`assets/fasteners.json` at the placements that `cad_features` recorded with the holes (`BOM.write_json` →
+`placements`). Runs from any Python: without `bpy` it re-launches in the render venv (`setup --profile render`).
+`draft` (default): 700 px, 12 samples, `DIR/draft/contact_sheet.png`; `final`: 2200 px, 128 samples, refused
+unless `DIR/draft/render_report.json` passed for the identical scene (hash of scene and input files).
+`render_report.json`: fastener counts vs BOM, per-fastener hole-axis/seating check, per shot crop margin,
+focus visibility, floating parts, interpenetrations, clipped fraction, background colour cast, estimated bodies,
+disclaimer. Exit `0` pass, `2` a check failed (images still written), `1` usage/scene error. The legacy
+`--input model.glb --mode pbr|clay|clay-wireframe` path is unchanged. Guide: `references/product-rendering.md`.
+
 ## `engineer-anything/scripts/checks.py`
 
 Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = engineering check failed, `1` = input/IO error).
@@ -318,7 +340,7 @@ See `engineer-anything/benchmarks/fdm-lid-display-mount/README.md`.
 - **`scripts/cad_features.py`** — Reusable parametric `build123d` feature & COTS keepout primitives
 - **`scripts/drawing.py`** — Deterministic OCCT HLR ISO 2D multi-view SVG technical drawing generator (v2: true bbox-centred orthographic views, ISO 5455 scale on A3, first/third-angle layouts, hatched `--section AXIS=POS`, centerlines, hole callouts that exclude bosses, `--date`/`SOURCE_DATE_EPOCH` for byte-identical rebuilds)
 - **`scripts/dxf_audit.py`** — CNC/laser/waterjet DXF DFM auditor (`--process`, `--thickness`, `--min-tool-radius`, `--min-drill`, `--min-hole-ratio`): units, closed LINE/ARC/polyline contours, duplicates, nesting, internal corners, cutter-radius arcs, hole limits. Exit `0` pass/warn, `2` block, `1` unreadable
-- **`scripts/blender_studio.py`** — Headless Blender `bpy` Cycles 3-point studio render (`pbr`/`clay`/`clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export
+- **`scripts/blender_studio.py`** — Headless Blender `bpy` Cycles 3-point studio render (`pbr`/`clay`/`clay-wireframe`), bmesh topology audit & `.glb`/`.usdc` export; `--scene` product renderings (see above)
 - **`scripts/adapters/fetch_pbr.py`** — Read-only Poly Haven CC0 API search & SHA-256 verified downloader
 - **`scripts/adapters/fetch_eda_part.py`** — Read-only `easyeda2kicad` wrapper & `.kicad_mod` footprint geometry/courtyard/silkscreen sanity auditor
 - **`scripts/adapters/quote_parts.py`** — Read-only BOM lifecycle (`NRND`/`EOL`) & stock risk normalizer emitting `engineer.py cost`-ready JSON

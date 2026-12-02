@@ -25,6 +25,8 @@ Produce clean, editable, pipeline-ready 3D assets with verified topology, scale,
 5. **Audit programmatically & visually.**
    - Run `python3 engineer-anything/scripts/checks.py asset-audit <model.glb|model.obj>` to verify scale, bounds, polycount budget, normals, UVs, PBR material slots, and zero degenerate geometry.
    - Render multi-angle inspection views (front/top/side/isometric + wireframe or shaded pass) and inspect for silhouette fidelity, shading artifacts, or floating parts.
+   - Diagnosis (does the geometry look right?): `engineer-anything/scripts/preview.py`, no Blender.
+   - Presentation (product shots, exploded view, print beds): `blender_studio.py --scene` per `engineer-anything/references/product-rendering.md`.
 6. **Hand over.** Deliver editable generator/scene source, target interchange exports (`.glb`, `.obj`, `.usd`/`.fbx`), textures/PBR definitions, multi-angle renders, and host import notes (axis/scale/lighting setup for After Effects or target engine).
 
 **Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

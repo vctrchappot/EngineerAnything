@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
-"""Headless Blender (bpy) studio render, topology audit, and CGI/VFX interchange script.
+"""Headless Blender (bpy) studio renders: product renderings from a scene file, single-asset audits, interchange.
 
-Usage (inside Blender):
+Product renderings (presentation; see references/product-rendering.md):
+    python engineer-anything/scripts/blender_studio.py --scene scene.json --output-dir ./renders
+        [--quality draft|final] [--shots hero,open] [--checks-only] [--device auto|cpu|gpu]
+
+    Runs with any Python: when ``bpy`` is not importable it re-launches itself with the render environment
+    (``engineer.py setup --profile render --apply``, or ``EA_RENDER_PYTHON``). Draft first (700 px, 12 samples,
+    contact sheet + automatic checks); final (2200 px, 128 samples) only after a passing draft of the same scene.
+
+Single asset, topology audit and glTF/USD export (unchanged):
     blender --background --python engineer-anything/scripts/blender_studio.py -- \
         --input model.glb --output-dir ./renders --mode clay-wireframe --export-glb clean.glb
 
@@ -11,9 +19,13 @@ Usage (outside Blender, checks availability and prints exact invocation):
 import argparse
 import json
 import math
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 def _parse_args(argv):
@@ -25,9 +37,20 @@ def _parse_args(argv):
     parser.add_argument("--output-dir", type=Path, default=Path("./studio_out"))
     parser.add_argument("--mode", choices=("pbr", "clay", "clay-wireframe"), default="clay-wireframe")
     parser.add_argument("--resolution", type=int, default=1280)
-    parser.add_argument("--samples", type=int, default=32)
+    parser.add_argument("--samples", type=int, default=None,
+                        help="Cycles samples (default 32 for --input, the quality preset for --scene)")
     parser.add_argument("--export-glb", type=Path, help="Optional normalized glTF 2.0 (.glb) output")
     parser.add_argument("--export-usd", type=Path, help="Optional OpenUSD (.usdc) output")
+    scene = parser.add_argument_group("product renderings (--scene)")
+    scene.add_argument("--scene", type=Path, help="Scene file (render_scene.py schema): parts, fasteners, shots")
+    scene.add_argument("--quality", choices=("draft", "final"), default="draft",
+                       help="draft: 700 px / 12 samples + contact sheet; final: 2200 px / 128 samples")
+    scene.add_argument("--width", type=int, help="Override the image width (px)")
+    scene.add_argument("--shots", help="Comma-separated shot names to render (default: all in the scene)")
+    scene.add_argument("--device", choices=("auto", "cpu", "gpu"), default="auto")
+    scene.add_argument("--checks-only", action="store_true", help="Build the scene and run the checks, no rendering")
+    scene.add_argument("--skip-draft-check", action="store_true",
+                       help="Allow --quality final without a passing draft report of the same scene")
     return parser.parse_args(argv)
 
 
@@ -135,7 +158,7 @@ def _run_in_blender(args):
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.use_denoising = False
-    scene.cycles.samples = args.samples
+    scene.cycles.samples = args.samples or 32
     scene.render.resolution_x = args.resolution
     scene.render.resolution_y = int(args.resolution * 0.75)
     scene.render.image_settings.file_format = "PNG"
@@ -195,11 +218,44 @@ def _run_in_blender(args):
     print(json.dumps(audit, indent=2))
 
 
+def _relaunch_in_render_env():
+    """Run this script again with the render interpreter (bpy). Returns the exit code or None."""
+    import cad_env
+
+    if os.environ.get("EA_RENDER_CHILD"):
+        return None
+    found = cad_env.resolve_render_python()
+    if not found["python"]:
+        return None
+    argv = sys.argv[1:]
+    if "--" in argv:
+        argv = argv[argv.index("--") + 1:]
+    proc = subprocess.run([found["python"], str(Path(__file__).resolve()), *argv],
+                          env={**os.environ, "EA_RENDER_CHILD": "1"})
+    return proc.returncode
+
+
 def main():
     args = _parse_args(sys.argv[1:])
     if args.check_install:
-        print(json.dumps(_check_blender_cli(), indent=2))
+        info = _check_blender_cli()
+        import cad_env
+        info["render_python"] = cad_env.resolve_render_python()
+        print(json.dumps(info, indent=2))
         return
+    if args.scene:
+        try:
+            import bpy  # noqa: F401
+        except ImportError:
+            code = _relaunch_in_render_env()
+            if code is None:
+                raise SystemExit(
+                    "--scene needs bpy. Create the render environment once:\n"
+                    "  python engineer-anything/scripts/engineer.py setup --profile render --apply\n"
+                    "or run inside Blender: blender --background --python blender_studio.py -- --scene scene.json")
+            raise SystemExit(code)
+        import product_render
+        raise SystemExit(product_render.run(args))
     try:
         import bpy  # noqa: F401
     except ImportError:

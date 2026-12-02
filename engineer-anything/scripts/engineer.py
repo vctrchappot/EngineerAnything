@@ -102,6 +102,7 @@ SETUP_PROFILES = {
     "cad": ("build123d", "trimesh", "matplotlib", "pygltflib", "ezdxf", "numpy", "scipy", "shapely", "networkx", "pillow"),
     "sim": ("numpy", "scipy", "gmsh", "pyamg", "trimesh", "shapely", "networkx", "matplotlib", "pillow"),
     "all": None,
+    "render": "render",     # separate venv: Python 3.11 + bpy (Blender as a module), see cad_env.RENDER_*
 }
 IMPORT_NAMES = {"pillow": "PIL"}
 
@@ -426,7 +427,16 @@ def doctor(probe=False):
         }
 
     recommendations = []
+    render = cad_env.resolve_render_python()
+    render_env = {"python": render["python"], "source": render["source"], "bpy": None,
+                  "candidates": render["candidates"]}
+    if render["python"]:
+        info = cad_env.query_distributions(render["python"], ["bpy"])
+        render_env.update(bpy=info["versions"].get("bpy"), python_version=info["python_version"])
     setup_cmd = f"python {Path(__file__).resolve()} setup --apply"
+    if not render["python"]:
+        recommendations.append("Product renderings (blender_studio.py --scene): create the bpy render venv: "
+                               f"python {Path(__file__).resolve()} setup --profile render --apply")
     if not detected_by_cap.get("cad") or not detected_by_cap.get("fea"):
         recommendations.append(f"Create the pinned Python {cad_env.CAD_PYTHON_VERSION} CAD/simulation venv: {setup_cmd}")
     py_ver = env["python_version"] or ""
@@ -447,6 +457,7 @@ def doctor(probe=False):
             "python": env["python"], "source": env["source"], "python_version": env["python_version"],
             "error": env["error"], "candidates": env["candidates"],
         },
+        "render_python": render_env,
         "runtimes": runtimes,
         "benchmark_docker_image_ready": docker_image_ready,
         "detected_tools": [row["id"] for row in rows if row["local_status"] == "detected"],
@@ -482,11 +493,20 @@ def _base_python_command(version):
     return [exe] if exe else None
 
 
-def setup_env(profile="all", apply=False, venv=None, python_version=cad_env.CAD_PYTHON_VERSION, use_uv=None):
-    """Plan (dry-run) or create the pinned CAD/simulation venv and verify it."""
-    pins = parse_requirements()
+def setup_env(profile="all", apply=False, venv=None, python_version=None, use_uv=None):
+    """Plan (dry-run) or create the pinned CAD/simulation venv (or the separate render venv) and verify it."""
     wanted = SETUP_PROFILES[profile]
-    if wanted is not None:
+    if wanted == "render":
+        python_version = python_version or cad_env.RENDER_PYTHON_VERSION
+        packages, names = list(cad_env.RENDER_PACKAGES), ["bpy"]
+        default_dir = cad_env.default_render_venv()
+    else:
+        python_version = python_version or cad_env.CAD_PYTHON_VERSION
+        default_dir = cad_env.default_venv()
+    pins = parse_requirements()
+    if wanted == "render":
+        pass
+    elif wanted is not None:
         missing = [n for n in wanted if n not in pins]
         if missing:
             raise ValueError(f"Profile {profile!r} needs unpinned packages: {missing}")
@@ -494,7 +514,7 @@ def setup_env(profile="all", apply=False, venv=None, python_version=cad_env.CAD_
         names = list(wanted)
     else:
         packages, names = list(pins.values()), list(pins)
-    venv_dir = Path(venv).expanduser().resolve() if venv else Path(str(cad_env.default_venv()))
+    venv_dir = Path(venv).expanduser().resolve() if venv else Path(str(default_dir))
     target = Path(str(cad_env.venv_python(venv_dir)))
     uv = shutil.which("uv") if use_uv is not False else None
     steps, notes = [], []
@@ -523,11 +543,18 @@ def setup_env(profile="all", apply=False, venv=None, python_version=cad_env.CAD_
         notes.append("Windows: no OpenCASCADE system libraries needed; wheels bundle them.")
     else:
         notes.append("Linux: OpenCASCADE/gmsh wheels need libgl1 libglib2.0-0 libglu1-mesa libxcursor1 libxinerama1 libxft2 (apt).")
+    if wanted == "render":
+        notes = ["bpy wheels bundle Blender (~400 MB download); no system Blender needed. "
+                 "Used by blender_studio.py --scene, which finds this venv on its own."]
+    env_var = cad_env.RENDER_ENV_VAR if wanted == "render" else cad_env.ENV_VAR
+    env_cmd = cad_env.env_var_command(target)
+    if wanted == "render":
+        env_cmd = env_cmd.replace(cad_env.ENV_VAR, cad_env.RENDER_ENV_VAR)
     result = {
         "profile": profile, "backend": backend, "venv": str(venv_dir), "python": str(target),
         "python_version_target": python_version, "packages": packages, "steps": steps,
-        "applied": False, "env_var": cad_env.ENV_VAR,
-        "env_var_command": cad_env.env_var_command(target),
+        "applied": False, "env_var": env_var,
+        "env_var_command": env_cmd,
         "env_var_note": "Optional: tools find the default venv automatically; set the variable for custom locations.",
         "notes": notes,
     }
@@ -758,10 +785,12 @@ def main():
     diag = commands.add_parser("doctor", help="Run safe environment diagnostics and readiness checks")
     diag.add_argument("--probe", action="store_true", help="Execute registered local version/help probes")
 
-    setup_cmd = commands.add_parser("setup", help="Create the pinned Python 3.12 CAD/simulation venv (dry-run by default)")
+    setup_cmd = commands.add_parser("setup", help="Create the pinned Python 3.12 CAD/simulation venv or, with "
+                                    "--profile render, the Python 3.11 bpy render venv (dry-run by default)")
     setup_cmd.add_argument("--profile", choices=sorted(SETUP_PROFILES), default="all")
-    setup_cmd.add_argument("--venv", help="Environment directory (default ~/.engineer-anything/venv)")
-    setup_cmd.add_argument("--python-version", default=cad_env.CAD_PYTHON_VERSION)
+    setup_cmd.add_argument("--venv", help="Environment directory (default ~/.engineer-anything/venv, "
+                           "render: ~/.engineer-anything/render-venv)")
+    setup_cmd.add_argument("--python-version", help="Default 3.12 (render: 3.11)")
     setup_cmd.add_argument("--no-uv", action="store_true", help="Use venv + pip even if uv is installed")
     setup_cmd.add_argument("--apply", action="store_true", help="Create/update the environment (dry-run by default)")
 
