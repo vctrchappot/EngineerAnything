@@ -39,6 +39,11 @@ All notable changes to **EngineerAnything** are documented in this file.
   corner radius, sections) and `preserve --reference --candidate --features holes,patterns,outline` (exit 2 on a
   missing/moved feature). Fixtures with design truth; `tests/test_mesh_features.py` (holes within ±0.02 mm, a 0.2 mm
   shift fails).
+- **WP6 – `scripts/split.py`:** splits oversized parts with one vertical cut. The cut position avoids holes in the
+  cut and joint zone and prefers a splice zone, then the smallest section. Every rail gets a support-free joint
+  (vertical tab + cross screw in a teardrop hole + flat-top nut pocket, in-plane dovetail, or dowel pins), then
+  both pieces run through WP4, overlap = 0 and gap = `--gap` are verified, and the hardware goes into
+  `bom-fasteners.json`. A 240×170 mm frame splits for a 180³ printer with both pieces passing (`tests/test_split.py`).
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed
