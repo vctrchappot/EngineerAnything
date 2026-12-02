@@ -14,7 +14,10 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parents[1]
 DXF_AUDIT = SKILL_DIR / "scripts" / "dxf_audit.py"
 DRAWING = SKILL_DIR / "scripts" / "drawing.py"
-CANDIDATES = (sys.executable, "/tmp/hardware-engineering-venv/bin/python")
+sys.path.insert(0, str(SKILL_DIR / "scripts"))
+import cad_env  # noqa: E402
+
+CANDIDATES = tuple(path for _, path in cad_env.cad_python_candidates())
 
 
 def _python_with(*modules):

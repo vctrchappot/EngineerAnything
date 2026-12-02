@@ -70,11 +70,15 @@ python3 engineer-anything/scripts/engineer.py doctor
 python3 engineer-anything/scripts/engineer.py resources --category cots-cad
 python3 engineer-anything/scripts/engineer.py producers --process pcb --region EU
 
+# Create the pinned Python 3.12 CAD/simulation venv (~/.engineer-anything/venv; dry-run without --apply)
+python3 engineer-anything/scripts/engineer.py setup --apply
+CAD_PY=~/.engineer-anything/venv/bin/python   # Windows: %USERPROFILE%\.engineer-anything\venv\Scripts\python.exe
+
 # Generate an ISO 2D multi-view vector SVG drawing from any STEP model
-/tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/drawing.py part.step drawing.svg --title "Bracket" --section Y=0
+$CAD_PY engineer-anything/scripts/drawing.py part.step drawing.svg --title "Bracket" --section Y=0
 
 # Audit a CNC/laser DXF before upload (exit 2 = blocking defect)
-/tmp/hardware-engineering-venv/bin/python engineer-anything/scripts/dxf_audit.py part.dxf --process cnc --thickness 6 --min-tool-radius 3
+$CAD_PY engineer-anything/scripts/dxf_audit.py part.dxf --process cnc --thickness 6 --min-tool-radius 3
 
 # Run all 15 end-to-end benchmarks, the 58-test suite, and skill routing evals
 python3 engineer-anything/benchmarks/run.py --output /tmp/ea-benchmarks-out

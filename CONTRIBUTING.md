@@ -7,7 +7,8 @@ Thank you for contributing to the **EngineerAnything** universal engineering ski
 1. **One canonical implementation.** Avoid provider-specific forks. Client differences belong only in workspace installation paths (`scripts/engineer.py`) or optional MCP config templates (`assets/mcp/`).
 2. **Concise `SKILL.md`, rich references & deterministic scripts.** Keep every `SKILL.md` under 120 lines. Move detailed domain guidance into `engineer-anything/references/`, deterministic math & auditors into `engineer-anything/scripts/`, and starter files into `engineer-anything/assets/`.
 3. **Never fabricate verification status.** Only mark a tool `"source_status": "verified"` in `engineer-anything/assets/tools.json` after executing its verification command against a real fixture and recording exact version, environment, date, command, and checks.
-4. **Zero-dependency core scripts.** Keep `engineer-anything/scripts/engineer.py` and `engineer-anything/scripts/checks.py` strictly on the Python 3.10+ standard library.
+4. **Zero-dependency core scripts.** Keep `engineer-anything/scripts/engineer.py`, `cad_env.py` and `checks.py` strictly on the Python 3.10+ standard library.
+5. **Platform-neutral paths.** Never hard-code `/tmp/...` or `bin/python`; find the CAD interpreter with `cad_env.resolve_cad_python()` and build paths with `pathlib`.
 
 ## Local verification before committing
 
@@ -15,9 +16,11 @@ Thank you for contributing to the **EngineerAnything** universal engineering ski
 python3 -m unittest discover -s engineer-anything/tests -v
 
 # Optional: the pinned CAD stack used in CI (drawing/DXF/enclosure tests + no-Docker benchmarks).
-# Linux needs the OpenCASCADE runtime libraries: apt-get install libgl1 libglib2.0-0
-python3 -m venv /tmp/hardware-engineering-venv
-/tmp/hardware-engineering-venv/bin/pip install -r engineer-anything/requirements-cad.txt
+# Creates ~/.engineer-anything/venv with Python 3.12 (uv, fallback venv+pip); works on Windows/macOS/Linux.
+# Linux needs: apt-get install libgl1 libglib2.0-0 libglu1-mesa libxcursor1 libxinerama1 libxft2
+python3 engineer-anything/scripts/engineer.py setup --apply
+# Run the suite with that interpreter so the CAD tests do not skip
+~/.engineer-anything/venv/bin/python -m unittest discover -s engineer-anything/tests -v
 ```
 
 ### Continuous integration
