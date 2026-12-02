@@ -135,3 +135,89 @@ def screw_length(size, clamp_mm, nut=True, nut_kind="din934", washer_mm=0.0, eng
     if nut:
         result["max_protrusion_mm"] = round(chosen - clamp - nut_dims(size, nut_kind)["h"], 2)
     return result
+
+
+# --------------------------------------------------------------------------- stdlib STL checks
+
+def read_stl_points(path):
+    """Vertices of a binary or ASCII STL as a list of (x, y, z) (stdlib only)."""
+    import struct
+
+    data = Path(path).read_bytes()
+    if len(data) >= 84:
+        count = struct.unpack_from("<I", data, 80)[0]
+        if 84 + 50 * count == len(data):
+            pts = []
+            for k in range(count):
+                vals = struct.unpack_from("<12f", data, 84 + 50 * k)
+                pts.extend((vals[3:6], vals[6:9], vals[9:12]))
+            return pts
+    pts = []
+    for line in data.decode("utf-8", errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) == 4 and parts[0] == "vertex":
+            pts.append(tuple(float(v) for v in parts[1:]))
+    if not pts:
+        raise ValueError(f"{path}: not a readable STL")
+    return pts
+
+
+def convex_hull_xy(points):
+    """Andrew's monotone chain on XY."""
+    pts = sorted(set((round(p[0], 6), round(p[1], 6)) for p in points))
+    if len(pts) <= 2:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def fit_in_bed(points, bed):
+    """Does a part fit the build volume, allowing rotation about Z? Stdlib twin of printability.bed_fit."""
+    zs = [p[2] for p in points]
+    height = max(zs) - min(zs)
+    hull = convex_hull_xy(points)
+    angles = {math.radians(0.5 * k) for k in range(180)}
+    for a, b in zip(hull, hull[1:] + hull[:1]):
+        angles.add(math.atan2(b[1] - a[1], b[0] - a[0]) % (math.pi / 2))
+    best = None
+    for ang in angles:
+        c, s = math.cos(ang), math.sin(ang)
+        xs = [x * c + y * s for x, y in hull]
+        ys = [-x * s + y * c for x, y in hull]
+        w, h = max(xs) - min(xs), max(ys) - min(ys)
+        for rot, ww, hh in ((ang, w, h), (ang + math.pi / 2, h, w)):
+            fits = ww <= bed[0] + 1e-6 and hh <= bed[1] + 1e-6
+            score = (not fits, max(ww / bed[0], hh / bed[1]))
+            if best is None or score < best[0]:
+                best = (score, rot, ww, hh, fits)
+    _, rot, w, h, fits_xy = best
+    deg = round(math.degrees(rot) % 180.0, 2)
+    return {"fits": fits_xy and height <= bed[2] + 1e-6, "fits_xy": fits_xy, "fits_z": height <= bed[2] + 1e-6,
+            "rotation_deg": 0.0 if deg in (0.0, 180.0) else deg, "footprint_mm": [round(w, 2), round(h, 2)],
+            "height_mm": round(height, 3)}
+
+
+def validate_fdm_profile(fdm):
+    """Raise ValueError for an unusable ``fabrication.fdm`` block; return the merged profile."""
+    prof = fdm_profile(fdm)
+    bed = prof["bed_mm"]
+    if len(bed) != 3 or any(not isinstance(v, (int, float)) or v <= 0 for v in bed):
+        raise ValueError("fabrication.fdm.bed_mm must be three positive numbers [x, y, z]")
+    for key in ("nozzle_mm", "line_width_mm", "layer_mm", "max_bridge_mm", "overhang_deg"):
+        if not isinstance(prof[key], (int, float)) or prof[key] <= 0:
+            raise ValueError(f"fabrication.fdm.{key} must be a positive number")
+    if prof["layer_mm"] > prof["nozzle_mm"]:
+        raise ValueError("fabrication.fdm.layer_mm exceeds nozzle_mm")
+    return prof
