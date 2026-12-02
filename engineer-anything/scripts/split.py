@@ -276,7 +276,7 @@ def split_part(part, bed, joint="tab", axis="auto", at=None, gap=0.2, size="M3",
     return a, b, info
 
 
-def run(step, out, bed, profile=None, **kw):
+def run(step, out, bed, profile=None, allow_butt=False, **kw):
     _b123d()
     from build123d import export_step, export_stl, import_step
     import printability
@@ -309,8 +309,11 @@ def run(step, out, bed, profile=None, **kw):
         "gap_as_configured": abs(min_gap - info["gap_mm"]) <= 0.02,
         "all_pieces_printable": all(p["printability"]["blocking"] == 0 for p in pieces),
         "single_solid_each": all(p["solids"] == 1 and p["valid"] for p in pieces),
+        # a split whose rails all fell back to butt joints holds nothing together: try another --joint
+        "rails_joined": allow_butt or any("butt joint only" not in n for n in info["joint_notes"]),
     }
     report = {"input": str(step), "bed_mm": list(bed), **info, "pieces": pieces,
+              "rails_joined": sum("butt joint only" not in n for n in info["joint_notes"]),
               "overlap_mm3": round(overlap, 6), "min_gap_mm": round(min_gap, 4),
               "volume_original_mm3": round(original, 2),
               "volume_pieces_mm3": round(sum(p["volume_mm3"] for p in pieces), 2),
@@ -348,6 +351,8 @@ def main(argv=None):
     ap.add_argument("--tab-length", type=float, default=16.0)
     ap.add_argument("--pin-d", type=float, default=4.0)
     ap.add_argument("--hole-keepout", type=float, default=3.0)
+    ap.add_argument("--allow-butt", action="store_true",
+                    help="Accept a split where no rail can carry the joint (pieces are only butted together)")
     ap.add_argument("--out", type=Path, default=Path("split-out"))
     args = ap.parse_args(argv)
     try:
@@ -355,6 +360,7 @@ def main(argv=None):
         bed = args.bed or printability.load_profile(args.profile)["bed_mm"]
         rep = run(args.step, args.out, bed, args.profile, joint=args.joint, axis=args.axis, at=args.at, gap=args.gap,
                   size=args.size, splice_zone=args.splice_zone, hole_keepout=args.hole_keepout,
+                  allow_butt=args.allow_butt,
                   opts={"tab_t": args.tab_thickness, "tab_len": args.tab_length, "pin_d": args.pin_d})
     except (OSError, ValueError) as exc:
         print(f"split: {exc}", file=sys.stderr)

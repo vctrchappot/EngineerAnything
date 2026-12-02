@@ -2,7 +2,10 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
-## [Unreleased] — Skill v3.1: universal, cross-platform, FDM-ready
+## [Skill 3.1.0] — 2026-12-02 — universal, cross-platform, FDM-ready
+
+The skill version in `engineer-anything/SKILL.md` goes from `3.0.0` to `3.1.0`. The repository headings
+`[3.1.0]`–`[3.4.0]` below are earlier phase releases that did not change the skill metadata version.
 
 ### Added
 - **WP1 – cross-platform setup:** `scripts/cad_env.py` (stdlib) with `resolve_cad_python()`:
@@ -86,6 +89,18 @@ All notable changes to **EngineerAnything** are documented in this file.
     (+ engineering-simulation for FEM).
   - The discovery budget is now a hard check (≤ 993 tokens = v3.0 baseline 903 + 10 %; currently 932).
   - `tests/test_skill_texts.py`.
+- **Benchmark `fdm-lid-display-mount`** (no Docker, synthetic dimensions) runs the whole chain on a reference
+  plate with two hole patterns:
+  1. features are read (WP5);
+  2. the part is rebuilt parametrically with nut traps and counterbores (WP3);
+  3. the hole patterns are proven preserved;
+  4. FEM is run on 4 load cases, with SF ≥ 3 (min 10.8; WP2);
+  5. the part is split with dovetails for a 180³ printer (WP6);
+  6. both pieces get 0 blocking printability findings (WP4);
+  7. the package is built with the screw list (WP9);
+  8. `validate` passes with the `fdm` gate, and `manifest` is checked.
+- `split.py` now fails (`rails_joined`) when every rail falls back to a butt joint, so the pieces are not left
+  unconnected. `--allow-butt` accepts that case on purpose.
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed
