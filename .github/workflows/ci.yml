@@ -46,14 +46,15 @@ jobs:
           cache-dependency-path: engineer-anything/requirements-cad.txt
 
       - name: Install OpenCASCADE runtime libraries
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libglu1-mesa libxcursor1 libxinerama1 libxft2
 
       - name: Install pinned CAD stack
         run: python3 -m pip install -r engineer-anything/requirements-cad.txt
 
       - name: Record toolchain versions
         run: |
-          python3 -c "import importlib.metadata as m; print({k: m.version(k) for k in ('build123d','trimesh','ezdxf','scipy')})"
+          python3 -c "import importlib.metadata as m; print({k: m.version(k) for k in ('build123d','trimesh','ezdxf','scipy','shapely','gmsh')})"
+          python3 -c "import gmsh; gmsh.initialize(); print('gmsh API', gmsh.__version__); gmsh.finalize()"
           node --version; clang --version | head -n 1; cargo --version; gcc --version | head -n 1
 
       - name: Drawing/DXF/EDA tests + 10 end-to-end benchmarks (no Docker)

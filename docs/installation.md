@@ -43,17 +43,47 @@ python3 engineer-anything/scripts/engineer.py doctor
 python3 engineer-anything/scripts/engineer.py discover --capability cad --probe
 ```
 
-## 4. Optional native engineering engines
+`doctor` checks Python packages **inside the resolved CAD interpreter** (see below), not only in the
+interpreter running `engineer.py`, and reports which one it used under `cad_python`.
 
-### Python CAD, CGI & CNC environment
+> On Windows use `python` instead of `python3` if the `python3` alias is not installed.
 
 ```bash
-uv venv /tmp/hardware-engineering-venv
-uv pip install --python /tmp/hardware-engineering-venv/bin/python \
-  build123d==0.13.0 trimesh==5.2.2 pygltflib==1.16.5 ezdxf==1.4.5 matplotlib==3.11.2 scipy
 ```
 
-> Export `HARDWARE_CAD_PYTHON=/path/to/venv/bin/python` if your venv lives elsewhere.
+## 4. Optional native engineering engines
+
+### Python CAD, CGI, CNC & simulation environment
+
+`build123d`/OCP has no wheels for Python ≥ 3.13, so the stack lives in its own **Python 3.12** venv.
+`setup` creates it with [`uv`](https://docs.astral.sh/uv/) (fallback: `venv` + `pip` with an existing
+Python 3.12) and installs the pinned [`requirements-cad.txt`](../engineer-anything/requirements-cad.txt)
+(build123d, trimesh, shapely, networkx, gmsh Python API, SciPy, ...). It is a dry-run until `--apply`.
+
+```bash
+# Windows (PowerShell or cmd), macOS and Linux alike
+python engineer-anything/scripts/engineer.py setup                 # show the plan
+python engineer-anything/scripts/engineer.py setup --apply         # create ~/.engineer-anything/venv
+python engineer-anything/scripts/engineer.py setup --profile sim --apply   # FEM/mesh subset only
+python engineer-anything/scripts/engineer.py doctor                # now reports mechanical-cad / simulation ready
+```
+
+Every tool finds the interpreter through `resolve_cad_python()` in
+[`scripts/cad_env.py`](../engineer-anything/scripts/cad_env.py), in this order:
+
+1. `HARDWARE_CAD_PYTHON` (explicit path),
+2. `~/.engineer-anything/venv` (`Scripts\python.exe` on Windows, `bin/python` elsewhere),
+3. legacy `/tmp/hardware-engineering-venv`,
+4. the running interpreter.
+
+To use another location, pass `--venv DIR` to `setup` and persist the variable it prints
+(`setx HARDWARE_CAD_PYTHON "..."` on Windows, `export HARDWARE_CAD_PYTHON=...` in your shell profile elsewhere).
+Run CAD scripts with that interpreter, for example
+`~/.engineer-anything/venv/bin/python engineer-anything/scripts/drawing.py ...`
+(Windows: `%USERPROFILE%\.engineer-anything\venv\Scripts\python.exe ...`).
+
+> Linux only: the OpenCASCADE and gmsh wheels need `libgl1 libglib2.0-0 libglu1-mesa libxcursor1 libxinerama1 libxft2`.
+> gmsh is used through its Python API; a `gmsh` executable on `PATH` is only a fallback.
 
 ### Offline KiCad + PrusaSlicer container
 

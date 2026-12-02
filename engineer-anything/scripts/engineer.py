@@ -8,9 +8,13 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 from decimal import Decimal
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cad_env  # noqa: E402  (stdlib-only sibling module)
 
 SKILL = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL.parent
@@ -83,13 +87,20 @@ PROJECT_COPY_FILES = (
 DISCIPLINE_CAPABILITIES = {
     "mechanical-cad": ("cad", "mesh-check"),
     "cgi-3d-assets": ("mesh-check", "gltf"),
-    "additive-manufacturing": ("slice",),
+    "additive-manufacturing": ("mesh-check", "slice"),
     "subtractive-manufacturing": ("dxf",),
     "pcb-electronics": ("schematic", "pcb", "erc", "drc", "gerber"),
     "embedded-firmware": ("c-compiler",),
     "software-interfaces": ("javascript",),
-    "engineering-simulation": ("scientific-python",),
+    "engineering-simulation": ("scientific-python", "fea"),
 }
+REQUIREMENTS_CAD = SKILL / "requirements-cad.txt"
+SETUP_PROFILES = {
+    "cad": ("build123d", "trimesh", "matplotlib", "pygltflib", "ezdxf", "numpy", "scipy", "shapely", "networkx", "pillow"),
+    "sim": ("numpy", "scipy", "gmsh", "trimesh", "shapely", "networkx", "matplotlib", "pillow"),
+    "all": None,
+}
+IMPORT_NAMES = {"pillow": "PIL"}
 
 
 def load(path):
@@ -275,8 +286,26 @@ def cost(data):
     }
 
 
-def discover(capability, probe):
+def python_environment(python=None):
+    """Resolve the CAD interpreter and read every registry distribution from it (one subprocess)."""
     registry = load(ASSETS / "tools.json")
+    names = sorted({t["distribution"] for t in registry["tools"] if t.get("distribution")})
+    resolved = cad_env.resolve_cad_python(("build123d",)) if python is None else {
+        "python": python, "source": "explicit", "candidates": []}
+    remote = cad_env.query_distributions(resolved["python"], names)
+    local = {}
+    for name in names:
+        try:
+            local[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            local[name] = None
+    return {**resolved, "python_version": remote["python_version"], "error": remote["error"],
+            "versions": remote["versions"], "running_versions": local}
+
+
+def discover(capability, probe, env=None):
+    registry = load(ASSETS / "tools.json")
+    env = env or python_environment()
     for tool in registry["tools"]:
         if capability and capability not in tool["capabilities"]:
             continue
@@ -285,17 +314,19 @@ def discover(capability, probe):
         if command:
             candidates = [command[0], *tool.get("paths", [])]
             executable = next((path for name in candidates if (path := shutil.which(name))), None)
-        local_version = None
+        local_version, python_env = None, None
         if tool.get("distribution"):
-            try:
-                local_version = importlib.metadata.version(tool["distribution"])
-            except importlib.metadata.PackageNotFoundError:
-                pass
+            dist = tool["distribution"]
+            if env["versions"].get(dist):
+                local_version, python_env = env["versions"][dist], env["python"]
+            elif env["running_versions"].get(dist):
+                local_version, python_env = env["running_versions"][dist], sys.executable
         result = {
             "id": tool["id"],
             "capabilities": tool["capabilities"],
             "executable": executable,
             "python_version": local_version,
+            "python_env": python_env,
             "documented": tool["source_status"],
             "validated_environments": len(tool.get("validated", [])),
             "rank": tool["rank"],
@@ -320,14 +351,15 @@ def discover(capability, probe):
 
 
 def doctor(probe=False):
-    rows = list(discover(None, probe))
+    env = python_environment()
+    rows = list(discover(None, probe, env))
     detected_by_cap = {}
     for row in rows:
         if row["local_status"] == "detected":
             for cap in row["capabilities"]:
                 detected_by_cap.setdefault(cap, []).append(row["id"])
     runtimes = {}
-    for name in ("python3", "uv", "docker", "git", "cmake", "clang", "node", "cargo"):
+    for name in ("python3", "python", "uv", "docker", "git", "cmake", "clang", "node", "cargo", "gmsh"):
         runtimes[name] = shutil.which(name)
     docker_image_ready = False
     if runtimes["docker"]:
@@ -351,8 +383,14 @@ def doctor(probe=False):
         }
 
     recommendations = []
-    if not detected_by_cap.get("cad"):
-        recommendations.append("Install CAD/CGI Python venv: uv pip install build123d==0.13.0 trimesh==5.2.2 pygltflib ezdxf scipy matplotlib")
+    setup_cmd = f"python {Path(__file__).resolve()} setup --apply"
+    if not detected_by_cap.get("cad") or not detected_by_cap.get("fea"):
+        recommendations.append(f"Create the pinned Python {cad_env.CAD_PYTHON_VERSION} CAD/simulation venv: {setup_cmd}")
+    py_ver = env["python_version"] or ""
+    if not env["versions"].get("build123d") and tuple(int(p) for p in py_ver.split(".")[:2] if p.isdigit()) >= (3, 13):
+        recommendations.append(
+            f"Resolved interpreter is Python {py_ver}; build123d/OCP ships no wheels for Python >= 3.13. "
+            f"Use a Python {cad_env.CAD_PYTHON_VERSION} venv ({setup_cmd}).")
     if not detected_by_cap.get("pcb"):
         recommendations.append("Install KiCad (kicad-cli) locally or build engineer-anything/benchmarks/Dockerfile (hardware-engineering-bench:debian13)")
     if not detected_by_cap.get("slice"):
@@ -362,6 +400,10 @@ def doctor(probe=False):
         "os": platform.system(),
         "arch": platform.machine(),
         "python": platform.python_version(),
+        "cad_python": {
+            "python": env["python"], "source": env["source"], "python_version": env["python_version"],
+            "error": env["error"], "candidates": env["candidates"],
+        },
         "runtimes": runtimes,
         "benchmark_docker_image_ready": docker_image_ready,
         "detected_tools": [row["id"] for row in rows if row["local_status"] == "detected"],
@@ -369,6 +411,107 @@ def doctor(probe=False):
         "discipline_readiness": readiness,
         "recommendations": recommendations,
     }
+
+
+def parse_requirements(path=REQUIREMENTS_CAD):
+    """``{normalized_name: "name==version"}`` from a pinned requirements file."""
+    pins = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if "==" not in line:
+            raise ValueError(f"Unpinned requirement in {path.name}: {line!r}")
+        name = line.split("==", 1)[0].strip().lower()
+        pins[name] = line
+    return pins
+
+
+def _base_python_command(version):
+    """Interpreter command able to create a venv of ``version`` without uv (or None)."""
+    if f"{sys.version_info[0]}.{sys.version_info[1]}" == version:
+        return [sys.executable]
+    if cad_env.is_windows() and shutil.which("py"):
+        probe = subprocess.run(["py", f"-{version}", "-c", "pass"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if probe.returncode == 0:
+            return ["py", f"-{version}"]
+    exe = shutil.which(f"python{version}")
+    return [exe] if exe else None
+
+
+def setup_env(profile="all", apply=False, venv=None, python_version=cad_env.CAD_PYTHON_VERSION, use_uv=None):
+    """Plan (dry-run) or create the pinned CAD/simulation venv and verify it."""
+    pins = parse_requirements()
+    wanted = SETUP_PROFILES[profile]
+    if wanted is not None:
+        missing = [n for n in wanted if n not in pins]
+        if missing:
+            raise ValueError(f"Profile {profile!r} needs unpinned packages: {missing}")
+        packages = [pins[n] for n in wanted]
+        names = list(wanted)
+    else:
+        packages, names = list(pins.values()), list(pins)
+    venv_dir = Path(venv).expanduser().resolve() if venv else Path(str(cad_env.default_venv()))
+    target = Path(str(cad_env.venv_python(venv_dir)))
+    uv = shutil.which("uv") if use_uv is not False else None
+    steps, notes = [], []
+    existing = cad_env.query_distributions(target, []) if target.exists() else None
+    if existing and existing["python_version"] and not existing["python_version"].startswith(python_version + "."):
+        raise ValueError(
+            f"{venv_dir} already holds Python {existing['python_version']} (need {python_version}); "
+            "remove it or pass --venv to another directory")
+    if uv:
+        backend = "uv"
+        if not existing:
+            steps.append([uv, "venv", "--python", python_version, str(venv_dir)])
+        steps.append([uv, "pip", "install", "--python", str(target), *packages])
+    else:
+        backend = "venv+pip"
+        base = _base_python_command(python_version)
+        if base is None and not existing:
+            raise ValueError(
+                f"Neither uv nor a Python {python_version} interpreter was found. Install uv "
+                "(https://docs.astral.sh/uv/getting-started/installation/ - Windows: winget install astral-sh.uv) "
+                f"or Python {python_version}, then rerun setup.")
+        if not existing:
+            steps.append([*base, "-m", "venv", str(venv_dir)])
+        steps.append([str(target), "-m", "pip", "install", *packages])
+    if cad_env.is_windows():
+        notes.append("Windows: no OpenCASCADE system libraries needed; wheels bundle them.")
+    else:
+        notes.append("Linux: OpenCASCADE/gmsh wheels need libgl1 libglib2.0-0 libglu1-mesa libxcursor1 libxinerama1 libxft2 (apt).")
+    result = {
+        "profile": profile, "backend": backend, "venv": str(venv_dir), "python": str(target),
+        "python_version_target": python_version, "packages": packages, "steps": steps,
+        "applied": False, "env_var": cad_env.ENV_VAR,
+        "env_var_command": cad_env.env_var_command(target),
+        "env_var_note": "Optional: tools find the default venv automatically; set the variable for custom locations.",
+        "notes": notes,
+    }
+    if not apply:
+        return result
+    log = []
+    for cmd in steps:
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        log.append({"command": cmd[:6] + (["..."] if len(cmd) > 6 else []), "exit": proc.returncode, "tail": proc.stdout[-800:]})
+        if proc.returncode != 0:
+            result.update(applied=True, log=log, verified=False)
+            raise SetupError(result)
+    imports = [IMPORT_NAMES.get(n, n) for n in names]
+    probe = subprocess.run([str(target), "-c", "import " + ", ".join(imports)],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    installed = cad_env.query_distributions(target, names)
+    result.update(applied=True, log=log, verified=probe.returncode == 0, import_check=probe.stdout[-800:] or "ok",
+                  installed=installed["versions"], python_version=installed["python_version"])
+    if not result["verified"]:
+        raise SetupError(result)
+    return result
+
+
+class SetupError(Exception):
+    def __init__(self, result):
+        super().__init__("setup failed")
+        self.result = result
 
 
 def available_skills(all_skills=False):
@@ -381,9 +524,34 @@ def available_skills(all_skills=False):
     return skills or [SKILL]
 
 
+def _is_dir_link(path):
+    """Symlink, or a Windows directory junction (created when symlinks need admin rights)."""
+    return path.is_symlink() or bool(getattr(path, "is_junction", lambda: False)())
+
+
+def _remove_link(path):
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    else:
+        os.rmdir(path)  # junction: removes the link only, never the target
+
+
+def _link_dir(src, dst):
+    """Directory symlink; on Windows without symlink privilege fall back to a junction."""
+    try:
+        dst.symlink_to(src, target_is_directory=True)
+        return "symlink"
+    except OSError:
+        if not cad_env.is_windows():
+            raise
+        import _winapi
+        _winapi.CreateJunction(str(src), str(dst))
+        return "junction"
+
+
 def _copy_skill(src, dst):
-    if dst.is_symlink() or dst.is_file():
-        dst.unlink()
+    if _is_dir_link(dst) or dst.is_file():
+        _remove_link(dst)
     elif dst.exists():
         shutil.rmtree(dst)
     shutil.copytree(
@@ -400,7 +568,7 @@ def install(workspace, client, apply, mode="symlink", all_skills=False, check=Fa
         for skill_dir in skills:
             destination = workspace / rel_dir / skill_dir.name
             if check:
-                if destination.is_symlink() and destination.resolve() == skill_dir.resolve():
+                if _is_dir_link(destination) and destination.resolve() == skill_dir.resolve():
                     status = "linked"
                 elif destination.is_dir() and (destination / "SKILL.md").is_file():
                     status = "copied" if (destination / "SKILL.md").read_bytes() == (skill_dir / "SKILL.md").read_bytes() else "drifted"
@@ -415,20 +583,21 @@ def install(workspace, client, apply, mode="symlink", all_skills=False, check=Fa
                 })
                 continue
             destination.parent.mkdir(parents=True, exist_ok=True)
+            applied_mode = mode
             if mode == "symlink":
-                if destination.is_symlink() and destination.resolve() == skill_dir.resolve():
+                if _is_dir_link(destination) and destination.resolve() == skill_dir.resolve():
                     pass
                 else:
-                    if destination.is_symlink() or destination.is_file():
-                        destination.unlink()
+                    if _is_dir_link(destination) or destination.is_file():
+                        _remove_link(destination)
                     elif destination.exists():
                         raise FileExistsError(f"Refusing to overwrite non-symlink directory {destination}; use --mode copy")
-                    destination.symlink_to(skill_dir, target_is_directory=True)
+                    applied_mode = _link_dir(skill_dir, destination)
             else:
                 _copy_skill(skill_dir, destination)
             actions.append({
                 "skill": skill_dir.name, "source": str(skill_dir),
-                "destination": str(destination), "mode": mode, "applied": True,
+                "destination": str(destination), "mode": applied_mode, "applied": True,
             })
     if len(actions) == 1 and not all_skills and client != "all" and not check:
         return actions[0]
@@ -516,6 +685,13 @@ def main():
     diag = commands.add_parser("doctor", help="Run safe environment diagnostics and readiness checks")
     diag.add_argument("--probe", action="store_true", help="Execute registered local version/help probes")
 
+    setup_cmd = commands.add_parser("setup", help="Create the pinned Python 3.12 CAD/simulation venv (dry-run by default)")
+    setup_cmd.add_argument("--profile", choices=sorted(SETUP_PROFILES), default="all")
+    setup_cmd.add_argument("--venv", help="Environment directory (default ~/.engineer-anything/venv)")
+    setup_cmd.add_argument("--python-version", default=cad_env.CAD_PYTHON_VERSION)
+    setup_cmd.add_argument("--no-uv", action="store_true", help="Use venv + pip even if uv is installed")
+    setup_cmd.add_argument("--apply", action="store_true", help="Create/update the environment (dry-run by default)")
+
     for cmd_name in ("install", "sync"):
         installer = commands.add_parser(cmd_name, help="Install or synchronize skills into agent workspaces")
         installer.add_argument("workspace", type=Path)
@@ -565,6 +741,13 @@ def main():
             }
         elif args.command == "doctor":
             result = doctor(args.probe)
+        elif args.command == "setup":
+            try:
+                result = setup_env(args.profile, args.apply, args.venv, args.python_version,
+                                   use_uv=False if args.no_uv else None)
+            except SetupError as exc:
+                print(dump(exc.result), end="")
+                parser.exit(2, "engineer: setup failed; see log above\n")
         elif args.command in ("install", "sync"):
             result = install(
                 args.workspace.resolve(), args.client, args.apply,
