@@ -26,3 +26,5 @@ Build reliable, testable software layers that monitor, control, visualize, or in
    - Run unit and integration tests against the mock device/simulator and verify zero unhandled errors.
    - For web UIs, verify rendering, responsive layout, and interactive command flows via headless tests (e.g., Playwright) where available.
 5. **Hand over.** Deliver editable source, pinned lockfiles, schema specs, automated test results, startup/deployment instructions, and operator manual.
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

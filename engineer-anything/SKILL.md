@@ -38,7 +38,7 @@ Act as a universal, interdisciplinary engineering system that closes the gap bet
 
 - Consult [toolchain](references/toolchain.md), [resources & producers](references/resources-ecosystem.md), and optional [MCP templates](assets/mcp/README.md).
 - Query dynamically without guessing URLs or COTS specs:
-  - `python3 scripts/engineer.py doctor` & `discover --capability CAP --probe` (tools, download links, package managers)
+  - `python3 scripts/engineer.py setup --apply` (pinned Python 3.12 CAD/FEM venv via uv; Windows, macOS, Linux), then `doctor` & `discover --capability CAP --probe` (tools, download links, winget/scoop/brew/apt)
   - `python3 scripts/engineer.py resources --category cots-cad|eda-libraries|cgi-assets|standards-handbooks`
   - `python3 scripts/engineer.py producers --process pcb|cnc|carbon-fiber|3d-print-sla --region EU|US`
 - Prefer deterministic native engines (`build123d`, `FreeCAD`, `Blender`, `KiCad`, `PrusaSlicer`, `CalculiX`, `ngspice`, `clang`/`PlatformIO`, `Node.js`) over ad-hoc text edits. Pin versions, libraries, and profiles.
@@ -47,13 +47,15 @@ Act as a universal, interdisciplinary engineering system that closes the gap bet
 
 - Compare feasible architectures against mandatory criteria, performance, manufacturability, and landed cost.
 - Build on reusable verified primitives: [`scripts/cad_features.py`](scripts/cad_features.py) (heat-set inserts, O-ring glands, wire channels, COTS keepouts, lofted ducts, [packaging DFM](references/packaging-dfm.md)), [`scripts/drawing.py`](scripts/drawing.py) (OCCT HLR ISO 2D multi-view SVG drawings), [`scripts/blender_studio.py`](scripts/blender_studio.py) (headless Cycles PBR/clay renders & topology audits), [`assets/circuits/`](assets/circuits/README.md) (verified reference circuit blocks), and read-only `scripts/adapters/` (`fetch_pbr.py`, `fetch_eda_part.py`, `quote_parts.py`).
-- Execute a closed [visual self-critique loop](references/visual-critique.md) and formal [Maker-Checker review](references/maker-checker.md) using `scripts/critique.py` (`mesh`, `contact-sheet`, `review-contract`), real solvers (`scripts/fea_check.py`, `scripts/spice_check.py`), `scripts/pcb_review.py`, and deterministic stdlib audits in `scripts/checks.py` (`tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit`).
+- FDM parts: follow [FDM design rules](references/fdm-design-rules.md) and its evidence chain: `scripts/mesh_features.py` (read/preserve reference holes), `cad_features` blocks (`nut_trap`, `countersink`, `counterbore` → fastener BOM), `scripts/fea.py` (load cases, layer tension, `--compare` variants), `scripts/split.py` (build volume), `critique.py printability`, `scripts/preview.py` (renders without Blender).
+- Execute a closed [visual self-critique loop](references/visual-critique.md) and formal [Maker-Checker review](references/maker-checker.md) using `scripts/critique.py` (`mesh`, `contact-sheet`, `review-contract`), real solvers (`scripts/fea.py`, `scripts/spice_check.py`), `scripts/pcb_review.py`, and deterministic stdlib audits in `scripts/checks.py` (`tolerance`, `structural`, `thermal`, `control-sim`, `circuit`, `kicad-audit`, `gcode-audit`, `sla-audit`, `asset-audit`).
 - Never fabricate specs, dimensions, simulation results, stock, quotes, or test measurements. Passing ERC, DRC, or a clean render does not establish physical functionality. Iterate until every defect and failing gate is resolved.
 
 ## 5. Cost, Gate & Release
 
 - Apply [release gates](references/release.md) and [costing](references/costing.md). For physical or budgeted projects, compute full landed spend (MOQ, pack rounding, shipping, taxes, consumables) via `python3 scripts/engineer.py cost PROJECT/cost.json`.
 - Validate requirement-to-evidence completeness with `python3 scripts/engineer.py validate PROJECT`, verify clean-rebuild reproducibility, and seal releases with `python3 scripts/engineer.py manifest` and `verify`.
+- FDM release: `python3 scripts/engineer.py package PROJECT --lang de|en [--slice]` (print STLs, STEP, sources, slicer INI, README with screw list); `validate` fails the `fdm` gate for parts larger than the build volume.
 - Deliver editable sources, exports/manufacturing packs, BOM, assembly/deployment/test instructions, measured metrics, open risks, and next verification steps.
 
 **Authorization & safety boundary:** Require explicit user authorization before purchases, fabrication orders, private design uploads, machine/printer operation, or hardware flashing. Keep secrets out of files and logs. Never bypass safety interlocks, and require qualified review whenever failure could cause injury or property damage.
