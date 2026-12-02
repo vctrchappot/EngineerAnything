@@ -179,6 +179,20 @@ def main():
     pm.add_argument("--max-overhang-pct", type=float, default=15.0)
     pm.add_argument("--max-triangles", type=int, default=25000)
 
+    pp = sub.add_parser("printability", help="FDM printability: islands, bridges, cantilevers, thin walls, build volume")
+    pp.add_argument("file", type=Path, help="STL in print orientation (Z up)")
+    pp.add_argument("--profile", help="Project dir (interfaces.json fabrication.fdm) or profile JSON")
+    pp.add_argument("--bed", type=float, nargs=3, metavar=("X", "Y", "Z"), help="Build volume in mm")
+    pp.add_argument("--layer", type=float, help="Layer height (mm)")
+    pp.add_argument("--line-width", type=float, help="Extrusion line width (mm)")
+    pp.add_argument("--max-bridge", type=float, help="Bridge span warning limit (default 10 mm)")
+    pp.add_argument("--max-cantilever", type=float, help="Blocking one-sided overhang depth (default 2 mm)")
+    pp.add_argument("--overhang-deg", type=float, help="Overhang limit from vertical (default 45)")
+    pp.add_argument("--material", help="Material preset for the mass estimate")
+    pp.add_argument("--layer-step", type=float, help="Analysis slice spacing (default: layer height)")
+    pp.add_argument("--png", type=Path, help="Write a PNG with problem areas marked")
+    pp.add_argument("--output", type=Path, help="Also write the JSON report here")
+
     pr = sub.add_parser("review-contract", help="Validate Maker-Checker JSON review report")
     pr.add_argument("review", type=Path)
 
@@ -193,6 +207,17 @@ def main():
         if args.command == "mesh":
             res = critique_mesh(args.file, args.process, args.max_overhang_pct, args.max_triangles)
             ok = res["verdict"] != "block"
+        elif args.command == "printability":
+            import printability
+            prof = printability.load_profile(args.profile, {
+                "bed_mm": args.bed, "layer_mm": args.layer, "line_width_mm": args.line_width,
+                "max_bridge_mm": args.max_bridge, "max_cantilever_mm": args.max_cantilever,
+                "overhang_deg": args.overhang_deg, "material": args.material})
+            res = printability.analyse(args.file, prof, png=args.png, layer_step=args.layer_step)
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
+            ok = res["verdict"] != "block"
         elif args.command == "review-contract":
             res = validate_review_contract(args.review)
             ok = res["pass"]
@@ -202,6 +227,9 @@ def main():
         print(json.dumps(res, indent=2))
         if not ok:
             raise SystemExit(2)
+    except ImportError as exc:
+        parser.exit(1, f"critique: missing dependency ({exc}); run `python engineer-anything/scripts/engineer.py "
+                       "setup --apply` and use the CAD interpreter\n")
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         parser.exit(1, f"critique: {exc}\n")
 

@@ -29,6 +29,11 @@ All notable changes to **EngineerAnything** are documented in this file.
   `clearance_hole`, `nut_trap` (side slot, bridge check), `countersink`, `counterbore`, `rounded_union` (pre-checks
   islands and gaps < 2r) and a `FastenerBOM` that every block fills. Example `assets/examples/plate_nut_traps.py`,
   STL fixtures + `tests/test_cad_blocks.py` (11 tests; measured diameters vs catalogue).
+- **WP4 – `critique.py printability`** (`scripts/printability.py`): per-layer islands (blocking), one-sided floating
+  overhangs (blocking above 2 mm), bridges with span measured between anchors (warning above 10 mm), steep sloped
+  overhangs, thin walls < 2 lines, bed contact, build-volume fit with rotation about Z, volume and solid mass; JSON
+  plus optional PNG; profile from `interfaces.json`. Fixtures (floating half-lap, 4×36 mm rib over a window,
+  nut trap, 45° ledge) and `tests/test_printability.py` (5 tests).
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed
