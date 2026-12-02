@@ -773,6 +773,8 @@ def main(argv=None):
     parser.add_argument("model", nargs="?", type=Path, help="STEP or STL solid (mm)")
     parser.add_argument("--loads", type=Path, help="JSON/YAML load file with supports and load_cases")
     parser.add_argument("--material", help="Preset from assets/materials.json (overrides the load file)")
+    parser.add_argument("--profile", type=Path,
+                        help="Project dir: material from interfaces.json fabrication.fdm when not given elsewhere")
     parser.add_argument("--modulus-mpa", type=float, help="Override Young's modulus")
     parser.add_argument("--poisson", type=float, help="Override Poisson ratio")
     parser.add_argument("--strength-mpa", type=float, help="Override strength used for the safety factor")
@@ -805,7 +807,12 @@ def main(argv=None):
         spec = load_spec(args.loads)
         if args.min_sf is not None:
             spec.setdefault("criteria", {})["min_safety_factor"] = args.min_sf
-        material = resolve_material(args.material or spec.get("material"), {
+        profile_material = None
+        if args.profile:
+            iface = args.profile / "interfaces.json" if args.profile.is_dir() else args.profile
+            fdm = json.loads(iface.read_text(encoding="utf-8")).get("fabrication", {}).get("fdm", {})
+            profile_material = fdm.get("material")
+        material = resolve_material(args.material or spec.get("material") or profile_material, {
             "E_mpa": args.modulus_mpa, "nu": args.poisson, "strength_mpa": args.strength_mpa})
         if args.compare:
             report = compare([args.model, *args.compare] if args.model else args.compare, spec, material,

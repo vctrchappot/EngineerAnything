@@ -44,6 +44,13 @@ All notable changes to **EngineerAnything** are documented in this file.
   (vertical tab + cross screw in a teardrop hole + flat-top nut pocket, in-plane dovetail, or dowel pins), then
   both pieces run through WP4, overlap = 0 and gap = `--gap` are verified, and the hardware goes into
   `bom-fasteners.json`. A 240×170 mm frame splits for a 180³ printer with both pieces passing (`tests/test_split.py`).
+- **WP7 – machine and material profile:** `interfaces.json` → `fabrication.fdm` (`bed_mm`, `nozzle_mm`,
+  `line_width_mm`, `layer_mm`, `material`, `max_bridge_mm`, `overhang_deg`, `confirmed`). `engineer.py init` writes it
+  for additive projects (`--bed/--nozzle/--line-width/--layer/--material/...`; defaults are marked unconfirmed) and
+  `validate` runs a stdlib build-volume gate over the print STLs (exit 2 + `gate_failures`). `fea.py --profile`,
+  `printability` and `split.py` read the same profile. `tools.json`: verified winget IDs for PrusaSlicer,
+  OrcaSlicer, Blender, KiCad and gmsh, scoop `extras/` names, default Windows/macOS install paths (globs).
+  `tests/test_fdm_profile.py`.
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed

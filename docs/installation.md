@@ -85,6 +85,21 @@ Run CAD scripts with that interpreter, for example
 > Linux only: the OpenCASCADE and gmsh wheels need `libgl1 libglib2.0-0 libglu1-mesa libxcursor1 libxinerama1 libxft2`.
 > gmsh is used through its Python API; a `gmsh` executable on `PATH` is only a fallback.
 
+### Native desktop tools (Windows / macOS / Linux)
+
+`engineer.py discover --capability slice` lists the install command for your package managers. Verified IDs:
+
+| Tool | Windows (winget) | Windows (scoop, `extras` bucket) | macOS |
+| --- | --- | --- | --- |
+| PrusaSlicer | `winget install Prusa3D.PrusaSlicer` | `scoop install extras/prusaslicer` | `brew install --cask prusaslicer` |
+| OrcaSlicer | `winget install SoftFever.OrcaSlicer` | `scoop install extras/orcaslicer` | `brew install --cask orcaslicer` |
+| Blender | `winget install BlenderFoundation.Blender` | `scoop install extras/blender` | `brew install --cask blender` |
+| KiCad | `winget install KiCad.KiCad` | `scoop install extras/kicad` | `brew install --cask kicad` |
+| gmsh (CLI) | `winget install gmsh.gmsh` | – | `brew install gmsh` |
+
+`discover`/`doctor` also look in the default install folders (`C:/Program Files/...`, `/Applications/...`), so a
+slicer installed outside `PATH` is still found. gmsh is normally used through its Python API from `setup`.
+
 ### Offline KiCad + PrusaSlicer container
 
 ```bash
