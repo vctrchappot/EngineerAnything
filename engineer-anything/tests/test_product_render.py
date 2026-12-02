@@ -14,12 +14,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 SCRIPTS = SKILL_DIR / "scripts"
 DEMO = SKILL_DIR / "assets" / "examples" / "render-demo"
 sys.path.insert(0, str(SCRIPTS))
 import cad_env  # noqa: E402
+import engineer  # noqa: E402
 import render_scene as rs  # noqa: E402
 
 HAVE_B123D = importlib.util.find_spec("build123d") is not None
@@ -130,15 +132,20 @@ class RenderEnvTests(unittest.TestCase):
         self.assertIsNone(res["python"])
 
     def test_setup_render_profile_dry_run(self):
+        # uv and a host Python 3.11 are mocked: the plan must not depend on what this machine has installed
         target = SKILL_DIR / "nonexistent-render-venv-for-test"
-        proc = subprocess.run([sys.executable, str(SCRIPTS / "engineer.py"), "setup", "--profile", "render",
-                               "--venv", str(target)], capture_output=True, text=True)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        out = json.loads(proc.stdout)
+        with mock.patch.object(engineer.shutil, "which", lambda name: "/opt/uv" if name == "uv" else None):
+            out = engineer.setup_env("render", venv=str(target))
         self.assertEqual((out["python_version_target"], out["packages"]), ("3.11", ["bpy==4.5.*"]))
-        self.assertEqual(out["env_var"], "EA_RENDER_PYTHON")
+        self.assertEqual((out["backend"], out["env_var"]), ("uv", "EA_RENDER_PYTHON"))
+        self.assertIn("3.11", out["steps"][0])
         self.assertFalse(out["applied"])
         self.assertFalse(target.exists())
+
+    def test_setup_render_profile_without_uv_or_python_311_says_what_to_install(self):
+        with mock.patch.object(engineer, "_base_python_command", lambda version: None):
+            with self.assertRaisesRegex(ValueError, r"uv.*3\.11"):
+                engineer.setup_env("render", venv=str(SKILL_DIR / "nonexistent-render-venv-for-test"), use_uv=False)
 
 
 @unittest.skipUnless(HAVE_B123D, "build123d not installed (engineer.py setup --profile cad)")
