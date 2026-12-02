@@ -138,8 +138,14 @@
       "download_url": "https://github.com/prusa3d/PrusaSlicer/releases",
       "package_managers": {
         "brew": "brew install --cask prusaslicer",
-        "apt": "apt-get install prusa-slicer"
-      }
+        "apt": "apt-get install prusa-slicer",
+        "winget": "winget install Prusa3D.PrusaSlicer",
+        "scoop": "scoop bucket add extras; scoop install extras/prusaslicer"
+      },
+      "paths": [
+        "C:/Program Files/Prusa3D/PrusaSlicer/prusa-slicer-console.exe",
+        "/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer"
+      ]
     },
     {
       "id": "kicad",
@@ -207,13 +213,15 @@
       ],
       "source_status": "verified",
       "paths": [
-        "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+        "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",
+        "C:/Program Files/KiCad/*/bin/kicad-cli.exe"
       ],
       "download_url": "https://www.kicad.org/download/",
       "package_managers": {
         "brew": "brew install --cask kicad",
         "apt": "apt-get install kicad",
-        "winget": "winget install KiCad.KiCad"
+        "winget": "winget install KiCad.KiCad",
+        "scoop": "scoop bucket add extras; scoop install extras/kicad"
       }
     },
     {
@@ -297,8 +305,14 @@
       "source_status": "documented; function untested",
       "download_url": "https://github.com/SoftFever/OrcaSlicer/releases",
       "package_managers": {
-        "brew": "brew install --cask orcaslicer"
-      }
+        "brew": "brew install --cask orcaslicer",
+        "winget": "winget install SoftFever.OrcaSlicer",
+        "scoop": "scoop bucket add extras; scoop install extras/orcaslicer"
+      },
+      "paths": [
+        "C:/Program Files/OrcaSlicer/orca-slicer.exe",
+        "/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer"
+      ]
     },
     {
       "id": "bambu-studio",
@@ -424,8 +438,13 @@
       "download_url": "https://www.blender.org/download/",
       "package_managers": {
         "brew": "brew install --cask blender",
-        "winget": "winget install BlenderFoundation.Blender"
-      }
+        "winget": "winget install BlenderFoundation.Blender",
+        "scoop": "scoop bucket add extras; scoop install extras/blender"
+      },
+      "paths": [
+        "C:/Program Files/Blender Foundation/Blender */blender.exe",
+        "/Applications/Blender.app/Contents/MacOS/Blender"
+      ]
     },
     {
       "id": "opencascade",
@@ -508,11 +527,12 @@
       ],
       "source_status": "verified",
       "distribution": "gmsh",
-    "download_url": "https://gmsh.info/#Download",
+      "download_url": "https://gmsh.info/#Download",
       "package_managers": {
         "brew": "brew install gmsh",
         "apt": "apt-get install gmsh",
-        "uv": "uv pip install gmsh"
+        "uv": "uv pip install gmsh",
+        "winget": "winget install gmsh.gmsh"
       }
     },
     {

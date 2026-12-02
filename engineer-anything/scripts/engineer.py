@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """EngineerAnything CLI: scaffolding, discovery, diagnostics, sync, validation, cost accounting & manifests."""
 import argparse
+import glob
 import hashlib
 import importlib.metadata
 import json
@@ -15,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cad_env  # noqa: E402  (stdlib-only sibling module)
+import fdm_rules  # noqa: E402  (stdlib-only sibling module)
 
 SKILL = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL.parent
@@ -225,13 +227,51 @@ def validate(root):
 
     if level >= 2 and physical_deliverable:
         absolute_artifact(root, record["physical_test_plan"])
-    return {
+    result = {
         "revision": record["revision"],
         "state": record["state"],
         "disciplines": disciplines,
         "physical_deliverable": physical_deliverable,
         "structural_check": "pass",
     }
+    fdm = fdm_gate(root, record)
+    if fdm is not None:
+        result["fdm"] = fdm
+        if fdm["failures"]:
+            result["gate_failures"] = [{"gate": "fdm", "reason": msg} for msg in fdm["failures"]]
+    return result
+
+
+DEFAULT_PRINT_PARTS = ("exports/**/*.stl", "1_print_STL/**/*.stl", "deliverables/**/1_print_STL/*.stl")
+
+
+def fdm_gate(root, record=None):
+    """Build-volume check of every print part against interfaces.json -> fabrication.fdm (stdlib)."""
+    interfaces = root / "interfaces.json"
+    if not interfaces.is_file():
+        return None
+    fdm = load(interfaces).get("fabrication", {}).get("fdm")
+    if not fdm:
+        return None
+    prof = fdm_rules.validate_fdm_profile(fdm)
+    patterns = fdm.get("parts") or DEFAULT_PRINT_PARTS
+    files = sorted({p for pat in patterns for p in root.glob(pat) if p.is_file()})
+    rows, failures = [], []
+    for path in files:
+        rel = path.relative_to(root).as_posix()
+        fit = fdm_rules.fit_in_bed(fdm_rules.read_stl_points(path), prof["bed_mm"])
+        rows.append({"part": rel, **fit})
+        if not fit["fits"]:
+            failures.append(f"{rel} does not fit the build volume {prof['bed_mm']} mm "
+                            f"(best footprint {fit['footprint_mm']} mm at {fit['rotation_deg']} deg, "
+                            f"height {fit['height_mm']} mm); split it (split.py) or re-orient")
+    gate = (record or {}).get("gates", {}).get("fdm", {})
+    if failures and gate.get("status") == "pass":
+        failures.append("validation.json marks the fdm gate as pass although a print part does not fit")
+    return {"profile": {k: prof[k] for k in ("bed_mm", "nozzle_mm", "line_width_mm", "layer_mm", "material",
+                                             "max_bridge_mm", "overhang_deg")},
+            "confirmed": bool(fdm.get("confirmed", False)), "parts": rows, "failures": failures,
+            "status": "fail" if failures else ("pass" if rows else "no-parts")}
 
 
 def money(value):
@@ -312,7 +352,9 @@ def discover(capability, probe, env=None):
         command = tool["probe"]
         executable = None
         if command:
-            candidates = [command[0], *tool.get("paths", [])]
+            candidates = [command[0]]
+            for pattern in tool.get("paths", []):
+                candidates.extend(sorted(glob.glob(pattern), reverse=True) if "*" in pattern else [pattern])
             executable = next((path for name in candidates if (path := shutil.which(name))), None)
         local_version, python_env = None, None
         if tool.get("distribution"):
@@ -604,7 +646,7 @@ def install(workspace, client, apply, mode="symlink", all_skills=False, check=Fa
     return {"workspace": str(workspace), "client": client, "actions": actions}
 
 
-def init(root, domain=None, disciplines=None, physical_deliverable=None):
+def init(root, domain=None, disciplines=None, physical_deliverable=None, fdm=None):
     if disciplines:
         disc_list = [d.strip() for d in disciplines.split(",") if d.strip()]
         unknown = set(disc_list) - set(DISCIPLINES)
@@ -626,17 +668,31 @@ def init(root, domain=None, disciplines=None, physical_deliverable=None):
     project["disciplines"] = list(disc_list)
     project["physical_deliverable"] = is_physical
     project["firmware"] = "embedded-firmware" in disc_list
+    if "additive-manufacturing" in disc_list and not project.get("processes"):
+        project["processes"] = ["fdm"]
     save(root / "requirements" / "product.json", project)
     for name in PROJECT_COPY_FILES:
         src = ASSETS / "project" / name
         if src.is_file():
             shutil.copyfile(src, root / name)
-    return {
+    result = {
         "project": str(root),
         "domain": resolved_domain,
         "disciplines": list(disc_list),
         "physical_deliverable": is_physical,
     }
+    given = {k: v for k, v in (fdm or {}).items() if v is not None}
+    if "additive-manufacturing" in disc_list or given:
+        profile = fdm_rules.validate_fdm_profile(given)
+        profile["confirmed"] = "bed_mm" in given
+        if not profile["confirmed"]:
+            profile["note"] = ("Defaults: ask the user for the printer (build volume, nozzle) and material, then "
+                               "set confirmed=true")
+        interfaces = load(root / "interfaces.json")
+        interfaces.setdefault("fabrication", {})["fdm"] = profile
+        (root / "interfaces.json").write_text(dump(interfaces), encoding="utf-8")
+        result["fdm"] = profile
+    return result
 
 
 def query_resources(category=None, discipline=None, fmt=None, search=None):
@@ -706,6 +762,14 @@ def main():
     scaffold.add_argument("--domain", choices=sorted(DOMAIN_PRESETS), help="Preset project domain")
     scaffold.add_argument("--disciplines", help=f"Comma-separated active disciplines from: {', '.join(DISCIPLINES)}")
     scaffold.add_argument("--digital-only", action="store_true", help="Mark project as non-physical digital deliverable")
+    fdm_args = scaffold.add_argument_group("FDM printer/material profile (interfaces.json -> fabrication.fdm)")
+    fdm_args.add_argument("--bed", type=float, nargs=3, metavar=("X", "Y", "Z"), help="Build volume in mm")
+    fdm_args.add_argument("--nozzle", type=float, help="Nozzle diameter (mm)")
+    fdm_args.add_argument("--line-width", type=float, help="Extrusion line width (mm)")
+    fdm_args.add_argument("--layer", type=float, help="Layer height (mm)")
+    fdm_args.add_argument("--material", help="Material preset (assets/materials.json)")
+    fdm_args.add_argument("--max-bridge", type=float, help="Longest acceptable bridge (mm)")
+    fdm_args.add_argument("--overhang-deg", type=float, help="Overhang limit from vertical (deg)")
 
     for name in ("validate", "manifest", "verify"):
         command = commands.add_parser(name)
@@ -759,6 +823,9 @@ def main():
                 domain=args.domain,
                 disciplines=args.disciplines,
                 physical_deliverable=(False if args.digital_only else None),
+                fdm={"bed_mm": args.bed, "nozzle_mm": args.nozzle, "line_width_mm": args.line_width,
+                     "layer_mm": args.layer, "material": args.material, "max_bridge_mm": args.max_bridge,
+                     "overhang_deg": args.overhang_deg},
             )
         elif args.command == "validate":
             result = validate(args.root.resolve())
@@ -778,6 +845,9 @@ def main():
                 raise ValueError("Manifest differs from current tree")
             result = {"manifest_check": "pass"}
         print(dump(result), end="")
+        if isinstance(result, dict) and result.get("gate_failures"):
+            parser.exit(2, "engineer: gate failed: " + "; ".join(f["gate"] + ": " + f["reason"]
+                                                               for f in result["gate_failures"]) + "\n")
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ArithmeticError) as exc:
         parser.exit(1, f"engineer: {exc}\n")
 
