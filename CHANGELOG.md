@@ -58,6 +58,16 @@ All notable changes to **EngineerAnything** are documented in this file.
   --mesh B.stl` renders through it (no Blender needed), and the `printability --png` evidence now uses it (orange
   overhang faces, projected finding markers). `tests/test_preview.py`: 4 parts on a large base plate render
   without occlusion errors (hidden from below, rear parts hidden in the front view).
+- **WP9 – `engineer.py package`** (`scripts/package.py`, stdlib): one command builds
+  `deliverables/<name>-v<rev>/` with:
+  - `1_print_STL` (numbered, print-oriented, bed face and build volume checked), `2_CAD_STEP` and `3_source`;
+  - `print-settings.ini` from the printer/material profile;
+  - a README in `--lang de|en` with the slicer settings, a screw/nut/insert list merged from every
+    `bom-fasteners.json`, an assembly-order scaffold, weight per part (solid and estimated print) and open
+    assumptions;
+  - `package.json` evidence with hashes.
+
+  `--slice` runs PrusaSlicer and `gcode-audit`; gate failures exit 2. Covered by `tests/test_package.py`.
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed
