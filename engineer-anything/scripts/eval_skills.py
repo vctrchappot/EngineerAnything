@@ -39,15 +39,34 @@ EVAL_PROMPTS = [
     ("Perform a trade study, FMEA, ergonomics and CE/FCC compliance plan for our handheld product", ["systems-industrial-design"]),
 ]
 
+# v3.1 FDM workflows (DE + EN)
+FDM_PROMPTS = [
+    ("Verbessere diese STL, damit sie sauber druckt", ["parametric-cad", "additive-manufacturing"]),
+    ("Improve this STL so it prints without supports", ["parametric-cad", "additive-manufacturing"]),
+    ("Die Halterung ist zu groß für meinen Drucker", ["parametric-cad", "additive-manufacturing"]),
+    ("The mount is too big for my printer's build volume", ["parametric-cad", "additive-manufacturing"]),
+    ("Monitor im Kofferdeckel befestigen, Halterung soll gedruckt werden", ["parametric-cad", "additive-manufacturing"]),
+    ("Mount a monitor inside a suitcase lid with a 3D-printed bracket", ["parametric-cad", "additive-manufacturing"]),
+    ("FEM-Vergleich von Varianten der gedruckten Halterung", ["parametric-cad", "additive-manufacturing", "engineering-simulation"]),
+    ("FEM comparison of variants of the printed mount", ["parametric-cad", "additive-manufacturing", "engineering-simulation"]),
+]
+EVAL_PROMPTS += FDM_PROMPTS
+
+# Discovery budget: v3.0 baseline 903 tokens + 10 %
+DISCOVERY_TOKEN_BUDGET = 993
+
 ROUTING_RULES = {
     "cgi-3d-assets": ("after effects", "fighter jet", "pbr", "low-poly", "blender", "unreal", "unity", "glb", "usd", "uvs", "3d model", "game asset"),
-    "parametric-cad": ("parametric", "bracket", "enclosure", "gehäuse", "flange", "o-ring", "step", "cad", "reconstruct", "konstruiere"),
-    "additive-manufacturing": ("3d-printable", "petg", "fdm", "sla", "resin", "msla", "slicer", "gcode", "3d-druck", "tpu"),
+    "parametric-cad": ("parametric", "bracket", "enclosure", "gehäuse", "flange", "o-ring", "step", "cad", "reconstruct", "konstruiere",
+                       "stl", "halterung", "mount", "verbesser", "improve", "variante", "variant"),
+    "additive-manufacturing": ("3d-printable", "petg", "fdm", "sla", "resin", "msla", "slicer", "gcode", "3d-druck", "tpu",
+                               "druckt", "drucker", "printer", "prints", "printed", "build volume", "bauraum"),
     "subtractive-manufacturing": ("cnc", "dxf", "laser", "waterjet", "sheet metal", "milled", "6061", "carbon", "blech", "fräs"),
     "pcb-electronics": ("pcb", "kicad", "gerber", "schaltplan", "schematic", "erc", "drc", "usb-c", "bom", "footprint"),
     "embedded-firmware": ("firmware", "zephyr", "platformio", "esp-idf", "mcu", "pid", "stm32", "esp32", "rtos", "microcontroller"),
     "software-interfaces": ("websocket", "dashboard", "serial bridge", "telemetry", "web-interface", "rest api", "mqtt", "ble"),
-    "engineering-simulation": ("fea", "spice", "cfd", "thermal", "stress", "deflection", "simulation", "prüfung", "filterprüfung", "gmsh"),
+    "engineering-simulation": ("fea", "spice", "cfd", "thermal", "stress", "deflection", "simulation", "prüfung", "filterprüfung", "gmsh",
+                               "fem"),
     "robotics-mechatronics": ("robot", "urdf", "bldc", "e-stop", "kinematics", "drohne", "fpv", "propeller", "actuator", "ros"),
     "systems-industrial-design": ("trade study", "fmea", "ergonomics", "ce/fcc", "compliance", "cmf", "handheld product", "icd"),
 }
@@ -93,11 +112,13 @@ def run_eval():
         prompt_results.append({"prompt": prompt, "expected": expected, "predicted": predicted, "pass": hit})
 
     recall = matched / len(EVAL_PROMPTS)
-    passed = budget_ok and recall == 1.0
+    tokens = int(round(total_frontmatter_words * 1.35))
+    passed = budget_ok and recall == 1.0 and tokens <= DISCOVERY_TOKEN_BUDGET
     return {
         "skill_count": len(SKILLS),
         "total_discovery_frontmatter_words": total_frontmatter_words,
-        "estimated_discovery_tokens": int(round(total_frontmatter_words * 1.35)),
+        "estimated_discovery_tokens": tokens,
+        "discovery_token_budget": DISCOVERY_TOKEN_BUDGET,
         "budget_pass": budget_ok,
         "prompt_eval_count": len(EVAL_PROMPTS),
         "prompt_eval_passed": matched,

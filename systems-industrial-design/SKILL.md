@@ -21,3 +21,5 @@ Ensure complex multi-disciplinary projects remain coherent, safe, usable, afford
    - Conduct a concise Failure Modes and Effects Analysis (FMEA) for high-severity hazards: electrical shock/fire, lithium battery thermal runaway, mechanical pinch/fracture, sharp edges, thermal burns, chemical/resin exposure, and wireless/EMC interference.
    - Identify applicable regulatory frameworks early (e.g., CE/RED/LVD/EMC, FCC Part 15, UL/IEC 62368-1, RoHS/REACH, Machinery Regulation) and clearly distinguish self-checks from accredited lab certification required before commercial sale.
 5. **DFM, DFA, serviceability & lifecycle.** Minimize unique fastener counts and custom parts, design poke-yoke (keyed) assembly features, document spare-part/repair paths, and track every controlled revision in `changelog.md` with an immutable SHA-256 `manifest.json`.
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).
