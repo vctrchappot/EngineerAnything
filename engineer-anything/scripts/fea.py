@@ -77,10 +77,10 @@ def load_materials(path=MATERIALS_FILE):
 
 def resolve_material(spec, overrides=None):
     """Material dict from a preset name or inline dict, with optional numeric overrides."""
-    presets = load_materials()
     if spec is None:
         spec = "PETG"
     if isinstance(spec, str):
+        presets = load_materials()  # only needed for named presets (scripts may run without assets/)
         key = spec.strip()
         match = next((k for k in presets if k.lower() == key.lower()), None)
         if match is None:
