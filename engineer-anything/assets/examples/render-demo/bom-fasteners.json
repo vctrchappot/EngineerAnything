@@ -1,0 +1,158 @@
+{
+  "schema": "engineer-anything/fastener-bom@1",
+  "items": [
+    {
+      "item": "DIN 7991 M3x16",
+      "kind": "screw",
+      "standard": "DIN 7991",
+      "size": "M3",
+      "length_mm": 16,
+      "qty": 2,
+      "notes": [
+        "clamp 11.6 mm + DIN934 nut 2.4 mm + 2 x pitch 0.5 mm protrusion"
+      ]
+    },
+    {
+      "item": "ISO 4762 M4x14",
+      "kind": "screw",
+      "standard": "ISO 4762",
+      "size": "M4",
+      "length_mm": 14,
+      "qty": 2,
+      "notes": [
+        "clamp 8.3 mm + DIN934 nut 3.2 mm + 2 x pitch 0.7 mm protrusion"
+      ]
+    },
+    {
+      "item": "DIN 934 M3",
+      "kind": "nut",
+      "standard": "DIN 934",
+      "size": "M3",
+      "length_mm": null,
+      "qty": 2,
+      "notes": [
+        "on the far side of the joint"
+      ]
+    },
+    {
+      "item": "DIN 934 M4",
+      "kind": "nut",
+      "standard": "DIN 934",
+      "size": "M4",
+      "length_mm": null,
+      "qty": 2,
+      "notes": [
+        "on the far side of the joint"
+      ]
+    }
+  ],
+  "open_lengths": 0,
+  "placements": [
+    {
+      "kind": "nut",
+      "standard": "DIN 934",
+      "size": "M3",
+      "length_mm": null,
+      "position": [
+        -40.0,
+        -25.0,
+        20.0
+      ],
+      "axis": "+z",
+      "part": "base",
+      "explode_dir": "+x"
+    },
+    {
+      "kind": "nut",
+      "standard": "DIN 934",
+      "size": "M3",
+      "length_mm": null,
+      "position": [
+        40.0,
+        25.0,
+        20.0
+      ],
+      "axis": "+z",
+      "part": "base",
+      "explode_dir": "-x"
+    },
+    {
+      "kind": "screw",
+      "standard": "ISO 4762",
+      "size": "M4",
+      "length_mm": 14,
+      "position": [
+        -16.0,
+        -6.0,
+        4.2
+      ],
+      "axis": "+z",
+      "part": "base"
+    },
+    {
+      "kind": "screw",
+      "standard": "ISO 4762",
+      "size": "M4",
+      "length_mm": 14,
+      "position": [
+        16.0,
+        -6.0,
+        4.2
+      ],
+      "axis": "+z",
+      "part": "base"
+    },
+    {
+      "kind": "nut",
+      "standard": "DIN 934",
+      "size": "M4",
+      "length_mm": null,
+      "position": [
+        -16.0,
+        -6.0,
+        12.5
+      ],
+      "axis": "+z",
+      "part": "bracket"
+    },
+    {
+      "kind": "nut",
+      "standard": "DIN 934",
+      "size": "M4",
+      "length_mm": null,
+      "position": [
+        16.0,
+        -6.0,
+        12.5
+      ],
+      "axis": "+z",
+      "part": "bracket"
+    },
+    {
+      "kind": "screw",
+      "standard": "DIN 7991",
+      "size": "M3",
+      "length_mm": 16,
+      "position": [
+        -40.0,
+        -25.0,
+        34.0
+      ],
+      "axis": "-z",
+      "part": "lid"
+    },
+    {
+      "kind": "screw",
+      "standard": "DIN 7991",
+      "size": "M3",
+      "length_mm": 16,
+      "position": [
+        40.0,
+        25.0,
+        34.0
+      ],
+      "axis": "-z",
+      "part": "lid"
+    }
+  ]
+}

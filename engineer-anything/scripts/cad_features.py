@@ -4,7 +4,12 @@ Fastener blocks (metric M2-M6, data in ``assets/fasteners.json``) return *cuttin
 part and record what they need in ``BOM`` (a ``FastenerBOM``), so the hardware list of a design is produced by
 the same code that shapes it (``BOM.write_json(...)`` -> ``engineer.py package``). Every tolerance is a
 parameter; nothing assumes a specific printer.
+
+The same blocks also record *where* each fastener sits (``BOM.placements``: position, axis, part), so
+renderings place screws and nuts exactly on the hole axes (``blender_studio.py --scene``). Wrap the features of
+one part in ``with BOM.part("lid", offset=(0, 0, 20)):`` to tag them and shift them into the assembly frame.
 """
+import contextlib
 import json
 import math
 import sys
@@ -62,6 +67,7 @@ def heat_set_boss(x, y, z_base, height, size="M3", extra_pilot_depth=0.0):
     boss = Pos(x, y, z_base) * Cylinder(spec["boss_od"] / 2.0, height, align=BASE)
     cut = Pos(x, y, z_base + height - hole_depth) * Cylinder(hole_d / 2.0, hole_depth + 0.5, align=BASE)
     BOM.add("insert", "Ruthex heat-set insert", size, length_mm=spec["insert_len"])
+    BOM.place("insert", "Ruthex heat-set insert", size, (x, y, z_base + height), "-z", length_mm=spec["insert_len"])
     return boss, cut
 
 
@@ -179,10 +185,20 @@ def lofted_circular_duct(r_start, r_end, height, offset_x=0.0, offset_y=0.0, wal
 # ============================================================================ fastener BOM
 
 class FastenerBOM:
-    """Hardware recorded by the building blocks; aggregated into a purchasable list."""
+    """Hardware recorded by the building blocks; aggregated into a purchasable list.
+
+    ``placements`` holds where each placed item sits, in the assembly frame:
+
+    * screws: ``position`` is the length reference point of ISO/DIN catalogues (underside of a cylindrical
+      head, top of a countersunk head); the shank runs ``length_mm`` along ``axis``;
+    * nuts: centre of the face the nut sits on; the nut extends its height along ``axis``;
+    * inserts: centre of the top face; the insert extends ``length_mm`` along ``axis``.
+    """
 
     def __init__(self):
         self.entries = []
+        self.placements = []
+        self._context = []
 
     def add(self, kind, standard, size, length_mm=None, qty=1, note=""):
         self.entries.append({"kind": kind, "standard": standard, "size": size, "length_mm": length_mm,
@@ -190,6 +206,34 @@ class FastenerBOM:
 
     def clear(self):
         self.entries.clear()
+        self.placements.clear()
+
+    @contextlib.contextmanager
+    def part(self, name, offset=(0.0, 0.0, 0.0)):
+        """Tag placements recorded inside the block with ``name``; ``offset`` moves them into the assembly frame."""
+        self._context.append((name, tuple(float(v) for v in offset)))
+        try:
+            yield self
+        finally:
+            self._context.pop()
+
+    def place(self, kind, standard, size, position, axis="-z", length_mm=None, part=None, explode_dir=None):
+        """Record where one fastener sits (see class docstring). Identical placements are stored once."""
+        dx = dy = dz = 0.0
+        for _, off in self._context:
+            dx, dy, dz = dx + off[0], dy + off[1], dz + off[2]
+        if part is None and self._context:
+            part = self._context[-1][0]
+        pos = [round(float(position[0]) + dx, 4), round(float(position[1]) + dy, 4), round(float(position[2]) + dz, 4)]
+        row = {"kind": kind, "standard": standard, "size": size, "length_mm": length_mm, "position": pos,
+               "axis": axis, "part": part}
+        if explode_dir:
+            row["explode_dir"] = explode_dir
+        key = (kind, standard, size, tuple(pos), str(axis))
+        if not any((p["kind"], p["standard"], p["size"], tuple(p["position"]), str(p["axis"])) == key
+                   for p in self.placements):
+            self.placements.append(row)
+        return row
 
     def items(self):
         counts = Counter()
@@ -212,7 +256,8 @@ class FastenerBOM:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         data = {"schema": "engineer-anything/fastener-bom@1", "items": self.items(),
-                "open_lengths": sum(1 for r in self.items() if r["kind"] == "screw" and not r["length_mm"])}
+                "open_lengths": sum(1 for r in self.items() if r["kind"] == "screw" and not r["length_mm"]),
+                "placements": list(self.placements)}
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return data
 
@@ -236,8 +281,11 @@ def clearance_hole(size, x, y, z_top, depth, fit="medium", extra=0.0, axis="-z")
 
 
 def nut_trap(size, x, y, z, slot_dir=None, kind="din934", clearance=0.2, height_clearance=0.3,
-             slot_length=20.0, rotation_deg=0.0, max_bridge_mm=None, record=True):
+             slot_length=20.0, rotation_deg=0.0, max_bridge_mm=None, record=True, place=True):
     """Hexagonal nut pocket with its bottom at ``z`` (axis +Z), optionally with a side insertion slot.
+
+    ``record`` adds the nut to the BOM (False when another block already counted it, e.g.
+    ``countersink(nut=True)``); ``place`` records where it sits (pocket floor) for renderings.
 
     ``slot_dir`` is "+x", "-x", "+y" or "-y": the nut slides in from that side, so the hexagon is turned to
     present two flats parallel to the slot and the slot width equals the across-flats size. The slot roof
@@ -262,17 +310,34 @@ def nut_trap(size, x, y, z, slot_dir=None, kind="din934", clearance=0.2, height_
         else:
             slot = Pos(x, y + sign * slot_length / 2.0, z) * Box(af, slot_length, h, align=BASE)
         cut = cut + slot
+    standard = kind.upper().replace("DIN", "DIN ")
     if record:
-        BOM.add("nut", kind.upper().replace("DIN", "DIN "), size)
+        BOM.add("nut", standard, size)
+    if place:
+        BOM.place("nut", standard, size, (x, y, z), "+z", explode_dir=slot_dir)
     return cut
 
 
+def _from_surface(cut_local, x, y, z_surface, axis):
+    """Place a cut built with its entry face at z=0 extending along -Z so it enters at (x, y, z_surface) along axis."""
+    if axis == "-z":
+        return Pos(x, y, z_surface) * cut_local
+    return _orient(Rot(180, 0, 0) * cut_local, x, y, z_surface, axis)
+
+
+def _along(x, y, z, axis, dist):
+    a = {"+z": (0, 0, 1), "-z": (0, 0, -1), "+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0)}[axis]
+    return (x + a[0] * dist, y + a[1] * dist, z + a[2] * dist)
+
+
 def countersink(size, x, y, z_top, depth, standard="din7991", clearance=0.2, fit="medium", length_mm=None,
-                clamp_mm=None, nut=True, record=True):
+                clamp_mm=None, nut=True, record=True, axis="-z", place=True):
     """90 deg countersink for a flat-head screw plus its clearance hole (``depth`` below ``z_top``).
 
     The head ends flush with ``z_top``. With ``clamp_mm`` (total joint thickness from ``z_top``) the screw
     length is chosen by ``screw_length``; ``nut=True`` also records the nut (False: tapped hole / insert).
+    ``axis`` is the screw direction (default "-z": head on top); with "+z" ``z_top`` is the bottom face and
+    the screw points up. ``place`` records the screw position for renderings.
     """
     spec = size_spec(size)[standard]
     head_d = spec["head_d"] + 2 * clearance
@@ -280,39 +345,55 @@ def countersink(size, x, y, z_top, depth, standard="din7991", clearance=0.2, fit
     cone_h = (head_d - hole_d) / 2.0 / math.tan(math.radians(spec["angle_deg"] / 2.0))
     if cone_h > depth:
         raise ValueError(f"{size} countersink needs {cone_h:.2f} mm, part is only {depth} mm thick")
-    cut = Pos(x, y, z_top - depth - 0.01) * Cylinder(hole_d / 2.0, depth + 0.02, align=BASE)
-    cut += Pos(x, y, z_top - cone_h) * Cone(hole_d / 2.0, head_d / 2.0, cone_h, align=BASE)
-    cut += Pos(x, y, z_top - 0.001) * Cylinder(head_d / 2.0, 1.0, align=BASE)
+    cut = Pos(0, 0, -depth - 0.01) * Cylinder(hole_d / 2.0, depth + 0.02, align=BASE)
+    cut += Pos(0, 0, -cone_h) * Cone(hole_d / 2.0, head_d / 2.0, cone_h, align=BASE)
+    cut += Pos(0, 0, -0.001) * Cylinder(head_d / 2.0, 1.0, align=BASE)
+    cut = _from_surface(cut, x, y, z_top, axis)
+    std = spec.get("standard", "DIN 7991")
     if record:
-        record_screw(size, spec.get("standard", "DIN 7991"), length_mm, clamp_mm, nut, countersunk=True)
+        length_mm = record_screw(size, std, length_mm, clamp_mm, nut, countersunk=True)
+    if place:
+        BOM.place("screw", std, size, (x, y, z_top), axis, length_mm=length_mm)
+    if record:
         if nut:
             BOM.add("nut", "DIN 934", size, note="on the far side of the joint")
     return cut
 
 
 def counterbore(size, x, y, z_top, depth, standard="iso4762", head_clearance=0.4, bore_depth=None, fit="medium",
-                length_mm=None, clamp_mm=None, nut=True, record=True):
+                length_mm=None, clamp_mm=None, nut=True, record=True, axis="-z", place=True):
     """Counterbore for a cylindrical head (ISO 4762 / ISO 7380) plus clearance hole through ``depth``.
 
-    Default bore depth = head height + 0.2 mm, so the head sits slightly below the surface.
+    Default bore depth = head height + 0.2 mm, so the head sits slightly below the surface. ``axis`` and
+    ``place`` as in ``countersink`` (the recorded position is the bore floor, where the head bears).
     """
     spec = size_spec(size)[standard]
     bore_d = spec["head_d"] + head_clearance
     bore_h = spec["head_h"] + 0.2 if bore_depth is None else bore_depth
     if bore_h >= depth:
         raise ValueError(f"{size} counterbore {bore_h:.2f} mm leaves no material in a {depth} mm part")
-    cut = Pos(x, y, z_top - depth - 0.01) * Cylinder(clearance_d(size, fit) / 2.0, depth + 0.02, align=BASE)
-    cut += Pos(x, y, z_top - bore_h) * Cylinder(bore_d / 2.0, bore_h + 1.0, align=BASE)
+    cut = Pos(0, 0, -depth - 0.01) * Cylinder(clearance_d(size, fit) / 2.0, depth + 0.02, align=BASE)
+    cut += Pos(0, 0, -bore_h) * Cylinder(bore_d / 2.0, bore_h + 1.0, align=BASE)
+    cut = _from_surface(cut, x, y, z_top, axis)
+    std = standard.upper().replace("ISO", "ISO ")
     if record:
         grip = None if clamp_mm is None else max(clamp_mm - bore_h, 0.0)
-        record_screw(size, standard.upper().replace("ISO", "ISO "), length_mm, grip, nut)
+        length_mm = record_screw(size, std, length_mm, grip, nut)
+    if place:
+        BOM.place("screw", std, size, _along(x, y, z_top, axis, bore_h), axis, length_mm=length_mm)
+    if record:
         if nut:
             BOM.add("nut", "DIN 934", size, note="on the far side of the joint")
     return cut
 
 
-def record_screw(size, standard, length_mm=None, clamp_mm=None, nut=True, countersunk=False, qty=1):
-    """Add a screw to ``BOM``; with ``clamp_mm`` and no length the shortest catalogue length is chosen."""
+def record_screw(size, standard, length_mm=None, clamp_mm=None, nut=True, countersunk=False, qty=1,
+                 at=None, axis="-z"):
+    """Add a screw to ``BOM``; with ``clamp_mm`` and no length the shortest catalogue length is chosen.
+
+    ``at`` (x, y, z) also records the placement: underside of a cylindrical head, top of a countersunk head,
+    shank along ``axis``. Without ``at`` the screw is listed but cannot be placed in a rendering.
+    """
     note = ""
     if length_mm is None and clamp_mm is not None:
         pick = screw_length(size, clamp_mm, nut=nut, countersunk=countersunk)
@@ -320,6 +401,8 @@ def record_screw(size, standard, length_mm=None, clamp_mm=None, nut=True, counte
     elif length_mm is None:
         note = "length not yet chosen"
     BOM.add("screw", standard, size, length_mm=length_mm, qty=qty, note=note)
+    if at is not None:
+        BOM.place("screw", standard, size, at, axis, length_mm=length_mm)
     return length_mm
 
 

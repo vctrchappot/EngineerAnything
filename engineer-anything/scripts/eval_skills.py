@@ -52,11 +52,21 @@ FDM_PROMPTS = [
 ]
 EVAL_PROMPTS += FDM_PROMPTS
 
+# Product renderings (presentation -> studio), DE + EN
+RENDER_PROMPTS = [
+    ("Mach bessere Renderings von meiner Halterung", ["cgi-3d-assets"]),
+    ("Erstelle eine Explosionsansicht der Baugruppe", ["cgi-3d-assets"]),
+    ("Ein Produktbild vom Bauteil für die Projektseite", ["cgi-3d-assets"]),
+    ("Better product renderings and an exploded view of the assembly", ["cgi-3d-assets"]),
+]
+EVAL_PROMPTS += RENDER_PROMPTS
+
 # Discovery budget: v3.0 baseline 903 tokens + 10 %
 DISCOVERY_TOKEN_BUDGET = 993
 
 ROUTING_RULES = {
-    "cgi-3d-assets": ("after effects", "fighter jet", "pbr", "low-poly", "blender", "unreal", "unity", "glb", "usd", "uvs", "3d model", "game asset"),
+    "cgi-3d-assets": ("after effects", "fighter jet", "pbr", "low-poly", "blender", "unreal", "unity", "glb", "usd", "uvs", "3d model", "game asset",
+                      "rendering", "explosionsansicht", "exploded view", "produktbild", "product shot", "product image"),
     "parametric-cad": ("parametric", "bracket", "enclosure", "gehäuse", "flange", "o-ring", "step", "cad", "reconstruct", "konstruiere",
                        "stl", "halterung", "mount", "verbesser", "improve", "variante", "variant"),
     "additive-manufacturing": ("3d-printable", "petg", "fdm", "sla", "resin", "msla", "slicer", "gcode", "3d-druck", "tpu",

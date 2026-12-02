@@ -1,0 +1,28 @@
+{
+  "schema": "engineer-anything/render-scene@1",
+  "name": "render-demo",
+  "units": "mm",
+  "parts": [
+    {"id": "base", "file": "base.stl", "group": "housing", "label": "1  Base",
+     "explode": [0, 0, 0]},
+    {"id": "bracket", "file": "bracket.stl", "group": "bracket", "label": "2  Bracket",
+     "explode": [0, 0, 46], "print_rotation": [0, 0, 0]},
+    {"id": "lid", "file": "lid.stl", "group": "cover", "label": "3  Lid", "cover": true,
+     "explode": [0, 0, 92], "print_rotation": [180, 0, 0]}
+  ],
+  "fasteners": {"bom": "bom-fasteners.json"},
+  "helpers": [
+    {"id": "battery", "type": "box", "center": [0, -24.5, 14], "size": [50, 14, 12], "bevel": 1.5,
+     "material": "plastic-matte", "color": [70, 74, 82], "group": "battery", "explode": [0, -48, 0],
+     "estimated": true, "note": "COTS battery pack: envelope only, dimensions assumed, not modelled"}
+  ],
+  "labels": [],
+  "look": {"exposure": -0.65},
+  "shots": [
+    {"preset": "hero"},
+    {"preset": "open"},
+    {"preset": "exploded"},
+    {"preset": "detail", "focus": {"fastener": 4}, "hide_covers": true},
+    {"preset": "print-beds"}
+  ]
+}
