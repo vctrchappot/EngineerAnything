@@ -95,6 +95,35 @@ python3 engineer-anything/scripts/engineer.py verify PROJECT PROJECT/manifest.js
 
 ---
 
+## `engineer-anything/scripts/fea.py`
+
+General linear-elastic 3D FEM (gmsh Tet10/Tet4 + SciPy). Exit `0` pass, `2` criterion failed, `1` input/mesh error.
+
+```bash
+fea.py MODEL.step|MODEL.stl --loads loads.json [--material PETG] [--mesh-size-mm 3] [--order 2|1] \
+       [--convergence] [--mesh-timeout-s 300] [--min-sf 3] [--output report.json]
+fea.py --compare a.step b.step c.stl --loads loads.json [--material PETG]
+fea.py --list-materials
+```
+
+- **Load file** (JSON, or YAML with PyYAML): `material`, `layer_axis`, `mesh_size_mm`, `element_order`, `supports`
+  (`selector` + `fix` directions), `load_cases` (each a list of `force_n` / `moment_nm` on a selector, optional
+  `max_displacement_mm`), `criteria` (`min_safety_factor`, `max_equilibrium_error`). Template:
+  [`assets/fea/bracket-two-patterns.loads.json`](../engineer-anything/assets/fea/bracket-two-patterns.loads.json).
+- **Selectors:** `cylinder_wall(center|centers, r, tol, axis, range)`, `annulus(center|centers, r_in, r_out, z, tol)`,
+  `face_x|face_y|face_z(value|"min"|"max", tol)`, `box(min, max)`, `nodes_near_point(point, radius|count)`; a list is
+  a union, `exclude` subtracts. A selector that matches nothing is an error, never a silent zero load.
+- **Materials:** presets in [`assets/materials.json`](../engineer-anything/assets/materials.json) (PLA, PETG, ASA, ABS,
+  PA-CF, Al-6061-T6, Steel-S235) with E, ν, strength, layer-adhesion factor, glass transition, density and source.
+- **Per load case:** max/mean displacement at the load nodes, von Mises p99.5/max, tension across layers p99.5,
+  safety factors (material and layer adhesion; the lower one governs), reactions and equilibrium error; plus mesh
+  size, mass and the list of modelling assumptions.
+- **Meshing:** gmsh Python API in a child process (killed after `--mesh-timeout-s` with "Mesh not meshable ...
+  a closed volume model is needed"); `gmsh` executable as fallback. STL input goes through `classifySurfaces`.
+- **Solver:** one sparse LU for all load cases; above 150k free DOFs AMG-preconditioned CG if `pyamg` is installed.
+
+`fea_check.py` keeps its CLI and JSON contract as a thin wrapper (cantilever load file, Tet4 by default, `--order 2`).
+
 ## `engineer-anything/scripts/checks.py`
 
 Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = engineering check failed, `1` = input/IO error).
