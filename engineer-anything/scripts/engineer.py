@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cad_env  # noqa: E402  (stdlib-only sibling module)
 import fdm_rules  # noqa: E402  (stdlib-only sibling module)
+import package as print_package  # noqa: E402  (stdlib-only sibling module)
 
 SKILL = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL.parent
@@ -695,6 +696,22 @@ def init(root, domain=None, disciplines=None, physical_deliverable=None, fdm=Non
     return result
 
 
+def find_slicer():
+    """Executable of the first detected PrusaSlicer (preferred, INI profiles) or OrcaSlicer."""
+    stub = {"versions": {}, "running_versions": {}, "python": None}
+    rows = {row["id"]: row["executable"] for row in discover("slice", False, stub) if row["executable"]}
+    return rows.get("prusaslicer") or rows.get("orcaslicer")
+
+
+def package(root, out=None, lang="en", parts=None, step=None, source=None, walls=None, infill=0.25,
+            assumptions=None, slice_parts=False):
+    """Print-ready package (1_print_STL / 2_CAD_STEP / 3_source / README) -- see scripts/package.py."""
+    import checks
+    return print_package.build_package(root, out, lang, parts, step, source, walls, infill,
+                                       assumptions=assumptions, slicer=find_slicer() if slice_parts else None,
+                                       slice_parts=slice_parts, gcode_audit=checks.gcode_audit)
+
+
 def query_resources(category=None, discipline=None, fmt=None, search=None):
     data = load(ASSETS / "resources.json")
     rows = []
@@ -779,6 +796,18 @@ def main():
         if name == "verify":
             command.add_argument("manifest", type=Path)
 
+    pkg = commands.add_parser("package", help="Build the print-ready FDM package (STL, STEP, source, README)")
+    pkg.add_argument("root", type=Path)
+    pkg.add_argument("--out", type=Path, help="Output directory (default deliverables/<name>-v<revision>)")
+    pkg.add_argument("--lang", choices=("de", "en"), default="en", help="README language")
+    pkg.add_argument("--part", action="append", help="Glob(s) of print STLs (default fabrication.fdm.parts or exports/**/*.stl)")
+    pkg.add_argument("--step", action="append", help="Glob(s) of STEP files (default exports/**/*.step)")
+    pkg.add_argument("--source", action="append", help="Extra source globs for 3_source")
+    pkg.add_argument("--walls", type=int, help="Perimeters (default max(min_wall_lines, 3))")
+    pkg.add_argument("--infill", type=float, default=0.25, help="Infill fraction for settings and weight (0..1)")
+    pkg.add_argument("--assumption", action="append", help="Open assumption to list in the README")
+    pkg.add_argument("--slice", action="store_true", help="Slice with PrusaSlicer and audit the G-code")
+
     commands.add_parser("cost", help="Calculate landed procurement cost").add_argument("data", type=Path)
 
     res_cmd = commands.add_parser("resources", help="Query curated COTS CAD, EDA, CGI, AI-3D & standards resources")
@@ -829,6 +858,11 @@ def main():
             )
         elif args.command == "validate":
             result = validate(args.root.resolve())
+        elif args.command == "package":
+            if not 0.0 <= args.infill <= 1.0:
+                raise ValueError("--infill is a fraction between 0 and 1")
+            result = package(args.root, args.out, args.lang, args.part, args.step, args.source, args.walls,
+                             args.infill, args.assumption, args.slice)
         elif args.command == "cost":
             result = cost(load(args.data))
         elif args.command == "resources":
