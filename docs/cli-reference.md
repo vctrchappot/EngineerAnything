@@ -77,6 +77,17 @@ python3 engineer-anything/scripts/engineer.py init PROJECT --disciplines mechani
 python3 engineer-anything/scripts/engineer.py init PROJECT --domain mechanical|electronic|hybrid|cgi|subtractive|software|simulation|robotics|full-product
 ```
 
+FDM profile (written to `interfaces.json` → `fabrication.fdm` whenever `additive-manufacturing` is active or an
+option below is given; read by `fea.py --profile`, `critique.py printability --profile`, `split.py --profile`
+and `package`):
+
+```bash
+python3 engineer-anything/scripts/engineer.py init PROJECT --disciplines mechanical-cad,additive-manufacturing   --bed 180 180 180 [--nozzle 0.4] [--line-width 0.45] [--layer 0.2] [--material PETG] [--max-bridge 10] [--overhang-deg 45]
+```
+
+Without `--bed` the defaults are written with `"confirmed": false` and a note to ask the user for the printer and
+material. Optional `"parts": ["exports/**/*.stl"]` overrides which STLs the build-volume gate checks.
+
 ### `validate`
 
 ```bash
@@ -84,6 +95,11 @@ python3 engineer-anything/scripts/engineer.py validate PROJECT
 ```
 
 Enforces revision parity, unique requirement-to-evidence mapping, dynamic gate activation across all 22 quality gates, non-empty artifact checks, and rejects path traversal (`..`), absolute paths, and symlinks.
+
+With a `fabrication.fdm` profile it also runs the **build-volume gate** (stdlib STL reader): every print part
+(`exports/**/*.stl`, `1_print_STL/**/*.stl` or `fabrication.fdm.parts`) must fit the bed, rotation about Z
+allowed. Results appear under `fdm`; a part that does not fit is reported in `gate_failures` and the command exits
+`2`, also when `validation.json` claims the `fdm` gate passed.
 
 ### `cost`, `manifest`, and `verify`
 
