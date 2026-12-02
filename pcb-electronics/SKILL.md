@@ -28,3 +28,5 @@ Deliver editable schematics, layouts, deterministic electrical calculations, mac
 ## Authorization boundary
 
 Require explicit user authorization before uploading private design files to external fabricators, requesting paid quotes, or placing fabrication/component orders.
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

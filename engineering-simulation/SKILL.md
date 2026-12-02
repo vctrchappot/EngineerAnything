@@ -1,6 +1,6 @@
 ---
 name: engineering-simulation
-description: Plan, execute, and verify technical simulations and feasibility analyses across structural FEA, modal/buckling, thermal networks, CFD, analog/SPICE circuits, electromagnetics, multibody kinematics, and closed-loop control systems.
+description: Plan, execute, and verify technical simulations and feasibility analyses across structural FEA, modal/buckling, thermal networks, CFD, analog/SPICE circuits, electromagnetics, multibody kinematics, closed-loop control systems, and FEM comparison of printed-part variants.
 compatibility: Local shell with Python 3.10+ and applicable numerical solvers (SciPy, CalculiX, Gmsh, Elmer FEM, OpenFOAM, ngspice, openEMS, MuJoCo, or OpenModelica).
 metadata:
   version: "1.0.0"
@@ -20,3 +20,7 @@ Use analytical hand calculations and numerical solvers to predict behavior, unco
    - **Conservation & energy checks:** Check force/reaction equilibrium (FEA), heat-flux balance (thermal), mass/momentum residuals (CFD), and energy/stability bounds (dynamics/control).
    - **Sensitivity / corner sweeps:** Sweep worst-case material, tolerance, ambient temperature, and load corners rather than a single optimistic nominal point.
 5. **Report margins honestly.** Distinguish verified solver runs from analytical estimates and unmodeled physics (fatigue, creep, anisotropy of FDM prints, PCB copper spreading, contact friction). Record solver version, input deck, convergence evidence, and safety margins in `reports/`.
+
+Structural FEM of parts and variants: `engineer-anything/scripts/fea.py` (STEP/STL, load cases from JSON, material presets, layer-tension check for FDM, `--compare A.step B.step`, `--convergence`); see `engineer-anything/references/simulation.md`.
+
+**Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

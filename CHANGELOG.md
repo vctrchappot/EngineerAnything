@@ -68,6 +68,24 @@ All notable changes to **EngineerAnything** are documented in this file.
   - `package.json` evidence with hashes.
 
   `--slice` runs PrusaSlicer and `gcode-audit`; gate failures exit 2. Covered by `tests/test_package.py`.
+- **WP10 – skill texts and routing:** new `engineer-anything/references/fdm-design-rules.md`, covering:
+  - load-path thinking;
+  - screws along Z so preload compresses the layers;
+  - wall = n × line width, 45° chamfers, teardrops, bridge limits;
+  - printable split joints (no floating half-laps);
+  - when to ask (e.g. installation depth for "flush");
+  - required features proven with `mesh_features preserve`;
+  - the full evidence chain from `setup` to `package`.
+
+  Related changes:
+  - Short rules were added to `parametric-cad` and `additive-manufacturing`, and the FEM entry point to
+    `engineering-simulation`.
+  - Every domain skill ends with a pointer to the master gates (`validate`, `manifest`).
+  - `eval_skills.py` has 8 new DE/EN prompts ("STL verbessern", "Halterung zu groß für den Drucker", "Monitor im
+    Kofferdeckel", "FEM-Vergleich von Varianten") that must route to parametric-cad + additive-manufacturing
+    (+ engineering-simulation for FEM).
+  - The discovery budget is now a hard check (≤ 993 tokens = v3.0 baseline 903 + 10 %; currently 932).
+  - `tests/test_skill_texts.py`.
 - `tests/test_cad_env.py`: path resolution on `win32`/`darwin`/`linux` (mocked `sys.platform`), setup planning, doctor.
 
 ### Changed
