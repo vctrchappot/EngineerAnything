@@ -1,20 +1,33 @@
-"""Reusable parametric build123d mechanical packaging, COTS keepout, and aerodynamic duct primitives."""
+"""Reusable parametric build123d primitives: fasteners and FDM features, packaging, COTS keepouts, ducts.
+
+Fastener blocks (metric M2-M6, data in ``assets/fasteners.json``) return *cutting* solids to subtract from a
+part and record what they need in ``BOM`` (a ``FastenerBOM``), so the hardware list of a design is produced by
+the same code that shapes it (``BOM.write_json(...)`` -> ``engineer.py package``). Every tolerance is a
+parameter; nothing assumes a specific printer.
+"""
+import json
 import math
+import sys
+from collections import Counter
+from pathlib import Path
+
 from build123d import (
-    Align, Box, BuildPart, BuildSketch, Circle, Cylinder, Face, Locations,
-    Mode, Plane, Pos, RectangleRounded, Rot, Solid, extrude, loft,
+    Align, Box, BuildPart, BuildSketch, Circle, Cone, Cylinder, Face, Kind, Locations,
+    Mode, Plane, Pos, RectangleRounded, RegularPolygon, Rot, Solid, Sketch, extrude, loft, offset,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fdm_rules  # noqa: E402
+from fdm_rules import clearance_d, nut_dims, screw_length, size_spec  # noqa: E402,F401
 
 BASE = (Align.CENTER, Align.CENTER, Align.MIN)
 CENTER = (Align.CENTER, Align.CENTER, Align.CENTER)
 
-# Ruthex / CNC Kitchen validated brass heat-set insert baseline (mm)
+# Ruthex / CNC Kitchen validated brass heat-set insert baseline (mm), from assets/fasteners.json
 HEAT_SET_SPECS = {
-    "M2": {"pilot_d": 3.2, "boss_od": 6.4, "insert_len": 4.0, "hole_depth": 5.0},
-    "M2.5": {"pilot_d": 4.0, "boss_od": 7.6, "insert_len": 5.7, "hole_depth": 6.7},
-    "M3": {"pilot_d": 4.0, "boss_od": 8.0, "insert_len": 5.7, "hole_depth": 6.8},
-    "M4": {"pilot_d": 5.6, "boss_od": 10.5, "insert_len": 8.1, "hole_depth": 9.5},
-    "M5": {"pilot_d": 6.4, "boss_od": 12.5, "insert_len": 9.5, "hole_depth": 11.0},
+    size: {"pilot_d": v["ruthex"]["pilot_d"], "boss_od": v["ruthex"]["boss_od"],
+           "insert_len": v["ruthex"]["length"], "hole_depth": v["ruthex"]["hole_depth"]}
+    for size, v in fdm_rules.catalog()["sizes"].items() if v.get("ruthex")
 }
 
 # Standard PC / Noctua axial fan mounting dimensions (mm)
@@ -48,6 +61,7 @@ def heat_set_boss(x, y, z_base, height, size="M3", extra_pilot_depth=0.0):
         raise ValueError(f"Boss height {height} mm too short for {size} insert ({spec['insert_len']} mm)")
     boss = Pos(x, y, z_base) * Cylinder(spec["boss_od"] / 2.0, height, align=BASE)
     cut = Pos(x, y, z_base + height - hole_depth) * Cylinder(hole_d / 2.0, hole_depth + 0.5, align=BASE)
+    BOM.add("insert", "Ruthex heat-set insert", size, length_mm=spec["insert_len"])
     return boss, cut
 
 
@@ -160,3 +174,216 @@ def lofted_circular_duct(r_start, r_end, height, offset_x=0.0, offset_y=0.0, wal
         "velocity_ratio_out_to_in": round(a_in / a_out, 4),
         "wall_mm": wall,
     }
+
+
+# ============================================================================ fastener BOM
+
+class FastenerBOM:
+    """Hardware recorded by the building blocks; aggregated into a purchasable list."""
+
+    def __init__(self):
+        self.entries = []
+
+    def add(self, kind, standard, size, length_mm=None, qty=1, note=""):
+        self.entries.append({"kind": kind, "standard": standard, "size": size, "length_mm": length_mm,
+                             "qty": int(qty), "note": note})
+
+    def clear(self):
+        self.entries.clear()
+
+    def items(self):
+        counts = Counter()
+        notes = {}
+        for e in self.entries:
+            key = (e["kind"], e["standard"], e["size"], e["length_mm"])
+            counts[key] += e["qty"]
+            if e["note"]:
+                notes.setdefault(key, set()).add(e["note"])
+        order = {"screw": 0, "nut": 1, "insert": 2, "washer": 3}
+        rows = []
+        for (kind, standard, size, length), qty in sorted(
+                counts.items(), key=lambda kv: (order.get(kv[0][0], 9), kv[0][2], kv[0][1], kv[0][3] or 0)):
+            label = f"{standard} {size}" + (f"x{length:g}" if length and kind == "screw" else "")
+            rows.append({"item": label, "kind": kind, "standard": standard, "size": size, "length_mm": length,
+                         "qty": qty, "notes": sorted(notes.get((kind, standard, size, length), []))})
+        return rows
+
+    def write_json(self, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = {"schema": "engineer-anything/fastener-bom@1", "items": self.items(),
+                "open_lengths": sum(1 for r in self.items() if r["kind"] == "screw" and not r["length_mm"])}
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        return data
+
+
+BOM = FastenerBOM()
+
+
+def _orient(solid, x, y, z, axis):
+    """Place a solid built along +Z at (x, y, z), pointing along ``axis`` ("+z", "-z", "+x", ...)."""
+    rot = {"+z": Rot(0, 0, 0), "-z": Rot(180, 0, 0), "+x": Rot(0, 90, 0), "-x": Rot(0, -90, 0),
+           "+y": Rot(-90, 0, 0), "-y": Rot(90, 0, 0)}[axis]
+    return Pos(x, y, z) * rot * solid
+
+
+# ============================================================================ fastener features
+
+def clearance_hole(size, x, y, z_top, depth, fit="medium", extra=0.0, axis="-z"):
+    """Through/blind clearance hole (ISO 273 fine/medium + ``extra`` printer allowance) going from z_top along axis."""
+    d = clearance_d(size, fit) + extra
+    return _orient(Cylinder(d / 2.0, depth + 0.02, align=BASE), x, y, z_top + 0.01 * (1 if axis == "-z" else -1), axis)
+
+
+def nut_trap(size, x, y, z, slot_dir=None, kind="din934", clearance=0.2, height_clearance=0.3,
+             slot_length=20.0, rotation_deg=0.0, max_bridge_mm=None, record=True):
+    """Hexagonal nut pocket with its bottom at ``z`` (axis +Z), optionally with a side insertion slot.
+
+    ``slot_dir`` is "+x", "-x", "+y" or "-y": the nut slides in from that side, so the hexagon is turned to
+    present two flats parallel to the slot and the slot width equals the across-flats size. The slot roof
+    is a bridge as wide as the nut (``bridge_mm``); it is checked against ``max_bridge_mm`` when given.
+    """
+    dims = nut_dims(size, kind)
+    af = dims["af"] + clearance
+    h = dims["h"] + height_clearance
+    if slot_dir is not None:
+        if slot_dir not in ("+x", "-x", "+y", "-y"):
+            raise ValueError(f"slot_dir must be +x/-x/+y/-y, got {slot_dir!r}")
+        if max_bridge_mm is not None and not fdm_rules.bridge_ok(af, max_bridge_mm):
+            raise ValueError(f"{size} nut slot roof bridges {af:.2f} mm > max bridge {max_bridge_mm} mm")
+        # RegularPolygon(major_radius=False) has flats at +/-Y: slot along X needs flats along X -> 0 deg
+        rotation_deg = 0.0 if slot_dir[1] == "x" else 90.0
+    hexagon = extrude(RegularPolygon(af / 2.0, 6, major_radius=False, rotation=rotation_deg), h)
+    cut = Pos(x, y, z) * hexagon
+    if slot_dir is not None:
+        sign = 1.0 if slot_dir[0] == "+" else -1.0
+        if slot_dir[1] == "x":
+            slot = Pos(x + sign * slot_length / 2.0, y, z) * Box(slot_length, af, h, align=BASE)
+        else:
+            slot = Pos(x, y + sign * slot_length / 2.0, z) * Box(af, slot_length, h, align=BASE)
+        cut = cut + slot
+    if record:
+        BOM.add("nut", kind.upper().replace("DIN", "DIN "), size)
+    return cut
+
+
+def countersink(size, x, y, z_top, depth, standard="din7991", clearance=0.2, fit="medium", length_mm=None,
+                clamp_mm=None, nut=True, record=True):
+    """90 deg countersink for a flat-head screw plus its clearance hole (``depth`` below ``z_top``).
+
+    The head ends flush with ``z_top``. With ``clamp_mm`` (total joint thickness from ``z_top``) the screw
+    length is chosen by ``screw_length``; ``nut=True`` also records the nut (False: tapped hole / insert).
+    """
+    spec = size_spec(size)[standard]
+    head_d = spec["head_d"] + 2 * clearance
+    hole_d = clearance_d(size, fit)
+    cone_h = (head_d - hole_d) / 2.0 / math.tan(math.radians(spec["angle_deg"] / 2.0))
+    if cone_h > depth:
+        raise ValueError(f"{size} countersink needs {cone_h:.2f} mm, part is only {depth} mm thick")
+    cut = Pos(x, y, z_top - depth - 0.01) * Cylinder(hole_d / 2.0, depth + 0.02, align=BASE)
+    cut += Pos(x, y, z_top - cone_h) * Cone(hole_d / 2.0, head_d / 2.0, cone_h, align=BASE)
+    cut += Pos(x, y, z_top - 0.001) * Cylinder(head_d / 2.0, 1.0, align=BASE)
+    if record:
+        record_screw(size, spec.get("standard", "DIN 7991"), length_mm, clamp_mm, nut, countersunk=True)
+        if nut:
+            BOM.add("nut", "DIN 934", size, note="on the far side of the joint")
+    return cut
+
+
+def counterbore(size, x, y, z_top, depth, standard="iso4762", head_clearance=0.4, bore_depth=None, fit="medium",
+                length_mm=None, clamp_mm=None, nut=True, record=True):
+    """Counterbore for a cylindrical head (ISO 4762 / ISO 7380) plus clearance hole through ``depth``.
+
+    Default bore depth = head height + 0.2 mm, so the head sits slightly below the surface.
+    """
+    spec = size_spec(size)[standard]
+    bore_d = spec["head_d"] + head_clearance
+    bore_h = spec["head_h"] + 0.2 if bore_depth is None else bore_depth
+    if bore_h >= depth:
+        raise ValueError(f"{size} counterbore {bore_h:.2f} mm leaves no material in a {depth} mm part")
+    cut = Pos(x, y, z_top - depth - 0.01) * Cylinder(clearance_d(size, fit) / 2.0, depth + 0.02, align=BASE)
+    cut += Pos(x, y, z_top - bore_h) * Cylinder(bore_d / 2.0, bore_h + 1.0, align=BASE)
+    if record:
+        grip = None if clamp_mm is None else max(clamp_mm - bore_h, 0.0)
+        record_screw(size, standard.upper().replace("ISO", "ISO "), length_mm, grip, nut)
+        if nut:
+            BOM.add("nut", "DIN 934", size, note="on the far side of the joint")
+    return cut
+
+
+def record_screw(size, standard, length_mm=None, clamp_mm=None, nut=True, countersunk=False, qty=1):
+    """Add a screw to ``BOM``; with ``clamp_mm`` and no length the shortest catalogue length is chosen."""
+    note = ""
+    if length_mm is None and clamp_mm is not None:
+        pick = screw_length(size, clamp_mm, nut=nut, countersunk=countersunk)
+        length_mm, note = pick["length_mm"], pick["reason"]
+    elif length_mm is None:
+        note = "length not yet chosen"
+    BOM.add("screw", standard, size, length_mm=length_mm, qty=qty, note=note)
+    return length_mm
+
+
+# ============================================================================ 2D helpers
+
+def rounded_union(faces, r, check=True, gap_policy="error"):
+    """Union of 2D faces with inside corners rounded to ``r`` (morphological closing: +r then -r).
+
+    Pre-checks, because closing silently changes topology:
+    * a shape that touches none of the others stays an island -> error naming it;
+    * two shapes closer than 2r but not touching get bridged -> error (``gap_policy="error"``),
+      warning list (``"warn"``) or accepted (``"allow"``).
+    Returns the closed face. With ``check=False`` the pre-checks are skipped.
+    """
+    faces = list(faces)
+    if not faces:
+        raise ValueError("rounded_union needs at least one face")
+    issues = []
+    if check and len(faces) > 1:
+        n = len(faces)
+        dist = [[0.0] * n for _ in range(n)]
+        for i in range(n):
+            for j in range(i + 1, n):
+                dist[i][j] = dist[j][i] = faces[i].distance_to(faces[j])
+        touching = {i: {j for j in range(n) if j != i and dist[i][j] <= 1e-6} for i in range(n)}
+        seen, stack = {0}, [0]
+        while stack:
+            k = stack.pop()
+            for j in touching[k] - seen:
+                seen.add(j)
+                stack.append(j)
+        islands = sorted(set(range(n)) - seen)
+        if islands:
+            nearest = {i: min((dist[i][j], j) for j in range(n) if j != i) for i in islands}
+            detail = ", ".join(
+                f"shape {i} (nearest: shape {j}, gap {d:.3f} mm"
+                + (f" < 2r = {2 * r:g} mm, closing would bridge it unpredictably" if d < 2 * r else "") + ")"
+                for i, (d, j) in nearest.items())
+            raise ValueError(f"rounded_union: shapes do not touch the rest: {detail}")
+        gaps = [(i, j, dist[i][j]) for i in range(n) for j in range(i + 1, n)
+                if 1e-6 < dist[i][j] < 2 * r]
+        if gaps:
+            msg = "; ".join(f"shapes {i} and {j} are {d:.3f} mm apart (< 2r = {2 * r:g} mm) and would be bridged"
+                            for i, j, d in gaps)
+            if gap_policy == "error":
+                raise ValueError(f"rounded_union: {msg}. Move them apart, let them overlap, or pass gap_policy='allow'")
+            if gap_policy == "warn":
+                issues.append(msg)
+    union = faces[0]
+    for f in faces[1:]:
+        union = union + f
+    result = offset(offset(union, r, kind=Kind.ARC), -r, kind=Kind.ARC)
+    if issues:
+        result.rounded_union_warnings = issues
+    return result
+
+
+# ============================================================================ FDM helpers
+
+def fdm_wall(lines, line_width=fdm_rules.FDM_DEFAULTS["line_width_mm"]):
+    """Wall thickness as a whole number of extrusion lines (n x line width)."""
+    return fdm_rules.wall_thickness(lines, line_width)
+
+
+def overhang_chamfer(depth, limit_deg=fdm_rules.FDM_DEFAULTS["overhang_deg"]):
+    """Height of the 45 deg (or ``limit_deg``) chamfer that replaces a horizontal overhang of ``depth``."""
+    return fdm_rules.chamfer_for_overhang(depth, limit_deg)
