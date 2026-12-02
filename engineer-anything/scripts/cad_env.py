@@ -22,6 +22,9 @@ ENV_VAR = "HARDWARE_CAD_PYTHON"
 CAD_PYTHON_VERSION = "3.12"
 LEGACY_VENV = "/tmp/hardware-engineering-venv"
 CAD_MODULES = ("build123d", "trimesh", "matplotlib", "pygltflib", "ezdxf")
+RENDER_ENV_VAR = "EA_RENDER_PYTHON"
+RENDER_PYTHON_VERSION = "3.11"          # bpy 4.5 wheels are built for CPython 3.11 only
+RENDER_PACKAGES = ("bpy==4.5.*",)
 
 
 def is_windows(platform=None):
@@ -36,6 +39,12 @@ def default_venv(home=None, platform=None):
     """Default environment directory managed by ``engineer.py setup``."""
     base = home if home is not None else Path.home()
     return _pure(platform)(str(base)) / ".engineer-anything" / "venv"
+
+
+def default_render_venv(home=None, platform=None):
+    """Render environment (bpy) managed by ``engineer.py setup --profile render``."""
+    base = home if home is not None else Path.home()
+    return _pure(platform)(str(base)) / ".engineer-anything" / "render-venv"
 
 
 def venv_python(venv, platform=None):
@@ -104,6 +113,31 @@ def resolve_cad_python(require=(), environ=None, platform=None, home=None, execu
         fallback = executable or sys.executable
         chosen = ("sys.executable", fallback)
     return {"python": chosen[1], "source": chosen[0], "candidates": report}
+
+
+def resolve_render_python(environ=None, platform=None, home=None, exists=None, probe=None):
+    """``{"python", "source", "candidates"}`` of the interpreter that imports ``bpy`` (python None if absent).
+
+    Order: ``EA_RENDER_PYTHON`` -> default render venv -> the running interpreter (e.g. inside Blender).
+    """
+    environ = os.environ if environ is None else environ
+    exists = exists or (lambda p: Path(p).exists())
+    probe = probe or python_imports
+    rows = []
+    explicit = (environ.get(RENDER_ENV_VAR) or "").strip()
+    if explicit:
+        rows.append(("env:" + RENDER_ENV_VAR, explicit))
+    rows.append(("render-venv", str(venv_python(default_render_venv(home, platform), platform))))
+    rows.append(("sys.executable", sys.executable))
+    report, chosen = [], None
+    for source, path in rows:
+        present = bool(exists(path))
+        row = {"source": source, "python": path, "exists": present}
+        if present and chosen is None and probe(path, ("bpy",)):
+            chosen = (source, path)
+            row["selected"] = True
+        report.append(row)
+    return {"python": chosen[1] if chosen else None, "source": chosen[0] if chosen else None, "candidates": report}
 
 
 def cad_python(require=CAD_MODULES):

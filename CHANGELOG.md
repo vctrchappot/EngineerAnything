@@ -2,6 +2,35 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [Unreleased] — product renderings
+
+### Added
+- **`blender_studio.py --scene scene.json`:** product renderings from a scene file (parts with material preset,
+  colour per group, position, explosion offset; helper bodies; labels; shots with view angle, focal length,
+  focus, margin). Shot presets `hero`, `open` (without cover parts and their screws), `exploded`, `detail`,
+  `print-beds`. Tested look (Cycles, `Standard`, exposure −0.4, 3 suns, matte floor under the lowest part,
+  85–110 mm, `camera_fit_coords`, sharp edges from 32°) in `scripts/render_scene.py` (stdlib: schema, presets,
+  fastener data, BOM count check) and `scripts/product_render.py` (bpy).
+- **Fasteners from the CAD:** screws, nuts and heat-set inserts are generated from `assets/fasteners.json`
+  (new `key_af` socket sizes) at the positions recorded by `cad_features` (`BOM.placements`,
+  `BOM.part(name, offset)`, `place=`; `countersink`/`counterbore` take `axis="+z"` for screws from below;
+  `record_screw(at=...)`). Checks per fastener: axis free of material, hole wall around it, head/nut seated.
+- **Binding draft → final workflow:** draft (700 px, 12 samples) with contact sheet and `render_report.json`
+  (crop, focus visibility, floating, interpenetration, clipping, background colour cast, fastener count vs BOM,
+  estimated bodies, disclaimer); `--quality final` (2200 px, 128 samples) only after a passing draft of the
+  identical scene; `--checks-only`; scene `look` overrides (exposure, world, suns, floor).
+- **`engineer.py setup --profile render`:** separate venv with Python 3.11 + `bpy==4.5.*` (no system Blender);
+  `cad_env.resolve_render_python()` (`EA_RENDER_PYTHON` → `~/.engineer-anything/render-venv`); `doctor` reports
+  `render_python`.
+- `assets/examples/render-demo/` (invented 3-part assembly, 8 fasteners, one command for all five shots),
+  `references/product-rendering.md`, routing evals ("bessere Renderings", "Explosionsansicht",
+  "Produktbild vom Bauteil"), `tests/test_product_render.py` (bpy tests skip without the render venv).
+
+### Changed
+- `cgi-3d-assets` and `parametric-cad`: diagnosis → `preview.py`, presentation → studio.
+- Fastener BOM JSON gains `placements`. `blender_studio.py --samples` defaults to the quality preset for `--scene`
+  (still 32 for `--input`).
+
 ## [Skill 3.1.0] — 2026-12-02 — universal, cross-platform, FDM-ready
 
 The skill version in `engineer-anything/SKILL.md` goes from `3.0.0` to `3.1.0`. The repository headings

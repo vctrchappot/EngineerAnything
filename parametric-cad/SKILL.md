@@ -22,6 +22,8 @@ Produce editable, parameterized B-rep sources with deterministic dimensional and
    - For assemblies, perform 3D B-rep boolean intersections across mating solids and swept keepouts (fasteners, connectors, tool clearance, cable bend) and confirm zero unintended overlap.
    - For image reconstructions, project CAD edges back onto the source image, save an overlay render, and report pixel and millimeter residuals.
 5. **Inspect visually.** Render orthogonal or isometric PNG previews and inspect them for inverted cuts, floating geometry, sharp stress risers, and missing chamfers/fillets.
+   - Diagnosis: `scripts/preview.py` (fast, no Blender) for inverted cuts and floating geometry.
+   - Presentation: `scripts/blender_studio.py --scene` (fasteners from the `cad_features` placements); see `references/product-rendering.md`.
 6. **Hand over.** Deliver the editable source script/file, neutral `STEP`, print `STL`, visual renders, tolerance stack-up summary, and recorded tool/kernel versions.
 
 ## FDM parts (short rules)
