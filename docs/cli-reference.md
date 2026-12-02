@@ -101,6 +101,38 @@ With a `fabrication.fdm` profile it also runs the **build-volume gate** (stdlib 
 allowed. Results appear under `fdm`; a part that does not fit is reported in `gate_failures` and the command exits
 `2`, also when `validation.json` claims the `fdm` gate passed.
 
+### `package`
+
+```bash
+python3 engineer-anything/scripts/engineer.py package PROJECT [--lang de|en] [--out DIR] [--part GLOB ...]     [--step GLOB ...] [--source GLOB ...] [--walls N] [--infill 0.25] [--assumption TEXT ...] [--slice]
+```
+
+Builds `deliverables/<name>-v<revision>/` (stdlib only, `scripts/package.py`):
+
+- `1_print_STL/NN_<part>.stl`: numbered and in print orientation, with `z = 0`. Parts keep their designed
+  orientation when it has a flat bed face (≥ 20 mm²). Otherwise the axis rotation with the largest flat face that
+  fits is used. Build-volume fit is checked against `fabrication.fdm.bed_mm`.
+- `2_CAD_STEP/`: the `exports/**/*.step` files.
+- `3_source/`: `cad/`, `src/`, `requirements/`, `interfaces.json`, fastener BOMs and `*-report.json` evidence.
+- `print-settings.ini`: PrusaSlicer INI from the printer profile and the `slicer` hints in `materials.json`.
+- `README.md` in German or English, containing:
+  - the part table;
+  - slicer settings;
+  - the screw/nut/insert list, merged from every `bom-fasteners.json` (WP3 blocks, `split.py`);
+  - an assembly-order scaffold (inserts, nuts, split joints, screws);
+  - solid and estimated print weight per part;
+  - open assumptions from `product.json`, an unconfirmed profile, open screw lengths and evidence JSON.
+- `package.json`: the same data as evidence, plus the sha256 of every file.
+
+`--slice` runs PrusaSlicer (found via `discover --capability slice`) with `print-settings.ini` and audits each
+G-code with `checks.py gcode-audit` (`4_gcode/`). OrcaSlicer is detected but not driven, because its CLI needs
+fork-specific JSON profiles.
+
+Exit `2` with `gate_failures` if:
+- a part does not fit (`build-volume`; split it with `split.py`);
+- a part has no flat bed face (`bed-face`);
+- `--slice` cannot run or a G-code audit fails (`slice`).
+
 ### `cost`, `manifest`, and `verify`
 
 ```bash
