@@ -147,6 +147,29 @@ the list that `engineer.py package` puts into the README. Example:
 [`assets/examples/plate_nut_traps.py`](../engineer-anything/assets/examples/plate_nut_traps.py) (4 nut traps +
 4 countersinks → STEP, STL, BOM).
 
+## `critique.py printability` (`scripts/printability.py`)
+
+```bash
+critique.py printability PART.stl [--profile PROJECT_DIR|profile.json] [--bed X Y Z] [--layer 0.2]     [--line-width 0.45] [--max-bridge 10] [--max-cantilever 2] [--overhang-deg 45] [--material PETG]     [--png findings.png] [--output report.json]
+```
+
+STL in print orientation (Z up). Slices every layer (trimesh + shapely) and reports, with location:
+
+| Finding | Severity | Rule |
+| --- | --- | --- |
+| `island` | block | polygon with no overlap with the layer below |
+| `cantilever` | block above `--max-cantilever` | unsupported region anchored on one side (e.g. a floating half-lap) |
+| `bridge` | warn above `--max-bridge` | anchored on several sides; span = 2 × largest distance to the anchors (a rib across a window reports the window width) |
+| `overhang` | warn | sloped faces steeper than `--overhang-deg` from vertical (horizontal ceilings are judged as bridges) |
+| `thin-wall` | warn | narrower than `min_wall_lines` × line width |
+| `build-volume` | block | does not fit the bed even when rotated about Z (`bed_fit.rotation_deg` says how to place it) |
+| `bed-contact` | warn | first layer < 25 mm² |
+| `mesh` | block | not watertight |
+
+Metrics: extents, bodies, bed contact, volume, solid mass (material preset), every bridge/cantilever/island.
+The profile comes from `interfaces.json` → `fabrication.fdm` (WP7) when `--profile` points to a project. Exit `2` on
+any blocking finding. `--png` marks findings on iso/top views.
+
 ## `engineer-anything/scripts/checks.py`
 
 Deterministic engineering calculators and artifact auditors (`0` = pass, `2` = engineering check failed, `1` = input/IO error).
