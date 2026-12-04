@@ -2988,6 +2988,1282 @@
       "rank": 77,
       "validated": [],
       "source_status": "documented; function untested"
+    },
+    {
+      "id": "circuit-synth",
+      "capabilities": [
+        "code-eda",
+        "schematic",
+        "mcp"
+      ],
+      "source": "https://github.com/circuit-synth/circuit-synth",
+      "docs": "https://circuit-synth.com/",
+      "download_url": "https://pypi.org/project/circuit-synth/",
+      "package_managers": {
+        "uv": "uv pip install circuit-synth"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install circuit-synth",
+      "interfaces": [
+        "Python",
+        "CLI",
+        "MCP"
+      ],
+      "probe": null,
+      "verification": "Generate a sample KiCad schematic via kicad-sch-api and pass kicad-cli sch erc",
+      "dependencies": "Python 3.10+ and KiCad symbol libraries",
+      "limitations": "Verify generated KiCad S-expression output with kicad-cli ERC and sch_audit.py",
+      "fallback": [
+        "kicad",
+        "atopile"
+      ],
+      "rank": 78,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "circuit-synth"
+    },
+    {
+      "id": "skidl",
+      "capabilities": [
+        "code-eda",
+        "schematic",
+        "erc"
+      ],
+      "source": "https://github.com/devbisme/skidl",
+      "docs": "https://devbisme.github.io/skidl/",
+      "download_url": "https://pypi.org/project/skidl/",
+      "package_managers": {
+        "uv": "uv pip install skidl"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install skidl",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Compile a Python netlist with ERC() and cross-check KiCad netlist export",
+      "dependencies": "Python 3.10+ and KiCad symbol libraries",
+      "limitations": "Netlist-centric; pair with KiCad layout and kicad-cli DRC",
+      "fallback": [
+        "kicad",
+        "circuit-synth"
+      ],
+      "rank": 79,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "skidl"
+    },
+    {
+      "id": "ibom",
+      "capabilities": [
+        "pcb-release",
+        "pcb-assembly"
+      ],
+      "source": "https://github.com/openscopeproject/InteractiveHtmlBom",
+      "docs": "https://github.com/openscopeproject/InteractiveHtmlBom/wiki",
+      "download_url": "https://github.com/openscopeproject/InteractiveHtmlBom/releases",
+      "package_managers": {
+        "uv": "uv pip install InteractiveHtmlBom"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install KiCad PCM plugin or CLI package InteractiveHtmlBom",
+      "interfaces": [
+        "CLI",
+        "KiCad Plugin"
+      ],
+      "probe": [
+        "generate_interactive_bom",
+        "--help"
+      ],
+      "verification": "Generate interactive HTML BOM from .kicad_pcb and verify all placed designators appear",
+      "dependencies": "KiCad Python environment (pcbnew)",
+      "limitations": "Assembly visual aid only; does not verify pricing, stock, or ERC/DRC",
+      "fallback": [
+        "kicad",
+        "kibot"
+      ],
+      "rank": 80,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "pcbdraw",
+      "capabilities": [
+        "pcb-release",
+        "drawing"
+      ],
+      "source": "https://github.com/yaqwsx/PcbDraw",
+      "docs": "https://github.com/yaqwsx/PcbDraw",
+      "download_url": "https://pypi.org/project/PcbDraw/",
+      "package_managers": {
+        "uv": "uv pip install PcbDraw"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install PcbDraw",
+      "interfaces": [
+        "CLI"
+      ],
+      "probe": [
+        "pcbdraw",
+        "--help"
+      ],
+      "verification": "pcbdraw plot board.kicad_pcb board.svg and verify non-empty SVG output",
+      "dependencies": "KiCad Python environment and SVG component libraries",
+      "limitations": "Component visual quality depends on SVG library coverage",
+      "fallback": [
+        "kicad"
+      ],
+      "rank": 81,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "jlcparts",
+      "capabilities": [
+        "component-stock",
+        "quote",
+        "pcb-assembly"
+      ],
+      "source": "https://github.com/yaqwsx/jlcparts",
+      "docs": "https://yaqwsx.github.io/jlcparts/",
+      "download_url": "https://github.com/yaqwsx/jlcparts",
+      "package_managers": {
+        "uv": "uv pip install jlcparts"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install jlcparts or query hosted parametric index",
+      "interfaces": [
+        "CLI",
+        "Web Index"
+      ],
+      "probe": [
+        "jlcparts",
+        "--help"
+      ],
+      "verification": "Query a standard 0603 resistor and cross-verify live stock via LCSC/quote_parts.py",
+      "dependencies": "Local SQLite catalog snapshot or network access",
+      "limitations": "Snapshot data may lag live distributor stock; confirm live quote before order",
+      "fallback": [
+        "lcsc",
+        "digikey"
+      ],
+      "rank": 82,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "inventree",
+      "capabilities": [
+        "component-stock",
+        "quote",
+        "api"
+      ],
+      "source": "https://github.com/inventree/InvenTree",
+      "docs": "https://docs.inventree.org/",
+      "download_url": "https://github.com/inventree/InvenTree/releases",
+      "package_managers": {
+        "uv": "uv pip install inventree"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Self-hosted Docker stack + optional Python API client (inventree)",
+      "interfaces": [
+        "Web UI",
+        "REST API",
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Query read-only BOM/stock endpoints against a staging InvenTree instance",
+      "dependencies": "Running InvenTree server and API token via environment variable",
+      "limitations": "Keep writes (build orders, stock adjustments) gated behind explicit human authorization",
+      "fallback": [
+        "jlcparts",
+        "digikey"
+      ],
+      "rank": 83,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "openforma",
+      "capabilities": [
+        "cad",
+        "mcp",
+        "schematic"
+      ],
+      "source": "https://github.com/Mapped-Assembly/OpenForma",
+      "docs": "https://github.com/Mapped-Assembly/OpenForma",
+      "download_url": "https://github.com/Mapped-Assembly/OpenForma",
+      "package_managers": {},
+      "license": "Open-Source (verify upstream LICENSE before code reuse)",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Clone pinned upstream release and inspect LICENSE/dependencies before running",
+      "interfaces": [
+        "CLI",
+        "MCP",
+        "Web UI"
+      ],
+      "probe": null,
+      "verification": "Export STEP/BOM/wiring bundle and cross-validate with icd_check.py and trimesh",
+      "dependencies": "Python / Node workspace dependencies per upstream manifest",
+      "limitations": "Rule-level electrical checks do not replace KiCad ERC/DRC or SPICE simulation",
+      "fallback": [
+        "build123d",
+        "kicad"
+      ],
+      "rank": 84,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "kicad-skills",
+      "capabilities": [
+        "eda-review",
+        "pcb",
+        "drc"
+      ],
+      "source": "https://github.com/IxTechCrypto/kicad-skills",
+      "docs": "https://github.com/IxTechCrypto/kicad-skills",
+      "download_url": "https://github.com/IxTechCrypto/kicad-skills",
+      "package_managers": {},
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Reference MIT skill packs or use EngineerAnything native pcb_review.py --regime",
+      "interfaces": [
+        "Agent Skills",
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Audit regime-specific PCB constraints via scripts/pcb_review.py --regime high-current|high-speed|rf-lowpower",
+      "dependencies": "KiCad 9/10 project files",
+      "limitations": "Single-discipline KiCad skill pack; EngineerAnything integrates regime DFM natively across disciplines",
+      "fallback": [
+        "kicad",
+        "kicad-happy"
+      ],
+      "rank": 85,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "claude-hardware-in-the-loop",
+      "capabilities": [
+        "firmware-simulation",
+        "pcb",
+        "cad"
+      ],
+      "source": "https://github.com/Kemerd/claude-hardware-in-the-loop",
+      "docs": "https://github.com/Kemerd/claude-hardware-in-the-loop",
+      "download_url": "https://github.com/Kemerd/claude-hardware-in-the-loop",
+      "package_managers": {},
+      "license": "HIL-ASA-1.0 (Source-Available; no code reuse or repackaging)",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "External reference only (HIL-ASA-1.0 restricts tooling redistribution)",
+      "interfaces": [
+        "Claude Code Skill",
+        "Python"
+      ],
+      "probe": null,
+      "verification": "External reference only; use EngineerAnything native scripts/eda/, scripts/icd_check.py, and scripts/adapters/hil_link.py",
+      "dependencies": "KiCad, CadQuery, simulator stack",
+      "limitations": "Source-available license prohibits code reuse; Claude-specific assumptions",
+      "fallback": [
+        "kicad",
+        "renode"
+      ],
+      "rank": 86,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "embedded-debugger-mcp",
+      "capabilities": [
+        "embedded-debug",
+        "firmware",
+        "mcp"
+      ],
+      "source": "https://github.com/Adancurusul/embedded-debugger-mcp",
+      "docs": "https://github.com/Adancurusul/embedded-debugger-mcp",
+      "download_url": "https://github.com/Adancurusul/embedded-debugger-mcp",
+      "package_managers": {},
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install pinned release alongside probe-rs or OpenOCD",
+      "interfaces": [
+        "MCP",
+        "CLI"
+      ],
+      "probe": null,
+      "verification": "Verify read-only probe listing first; require explicit user authorization before flashing or resetting hardware",
+      "dependencies": "probe-rs or OpenOCD and physical SWD/JTAG probe",
+      "limitations": "Flashing/erasing/resetting physical silicon requires explicit human authorization",
+      "fallback": [
+        "probe-rs",
+        "renode"
+      ],
+      "rank": 87,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "flashprobe-mcp",
+      "capabilities": [
+        "embedded-debug",
+        "firmware",
+        "mcp"
+      ],
+      "source": "https://github.com/okhsunrog/flashprobe-mcp",
+      "docs": "https://github.com/okhsunrog/flashprobe-mcp",
+      "download_url": "https://github.com/okhsunrog/flashprobe-mcp",
+      "package_managers": {},
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install pinned release alongside probe-rs / espflash",
+      "interfaces": [
+        "MCP"
+      ],
+      "probe": null,
+      "verification": "Verify bounded RTT capture on authorized bench target",
+      "dependencies": "probe-rs or espflash",
+      "limitations": "Requires explicit human authorization for physical flashing or target reset",
+      "fallback": [
+        "probe-rs",
+        "renode"
+      ],
+      "rank": 88,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "agentic-hil",
+      "capabilities": [
+        "embedded-debug",
+        "firmware-simulation",
+        "mcp"
+      ],
+      "source": "https://github.com/agentic-hil/agentic-hil",
+      "docs": "https://github.com/agentic-hil/agentic-hil",
+      "download_url": "https://github.com/agentic-hil/agentic-hil",
+      "package_managers": {},
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS"
+      ],
+      "installation": "Install pinned upstream checkout for policy-gated physical bench HIL",
+      "interfaces": [
+        "MCP",
+        "CLI"
+      ],
+      "probe": null,
+      "verification": "Verify read-only bench inventory and authorization gate enforcement",
+      "dependencies": "pyOCD / probe-rs / serial / CAN hardware bench",
+      "limitations": "Physical bench actuation requires explicit authorization and safe power limits",
+      "fallback": [
+        "renode",
+        "wokwi"
+      ],
+      "rank": 89,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "pyocd",
+      "capabilities": [
+        "embedded-debug",
+        "firmware"
+      ],
+      "source": "https://github.com/pyocd/pyOCD",
+      "docs": "https://pyocd.io/docs/",
+      "download_url": "https://pypi.org/project/pyocd/",
+      "package_managers": {
+        "uv": "uv pip install pyocd"
+      },
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install pyocd",
+      "interfaces": [
+        "CLI",
+        "Python"
+      ],
+      "probe": [
+        "pyocd",
+        "--version"
+      ],
+      "verification": "pyocd list (read-only); flashing requires explicit authorization",
+      "dependencies": "Python 3.10+ and CMSIS-DAP / ST-Link / J-Link probe",
+      "limitations": "ARM Cortex-M targets only; require explicit authorization for flash/erase",
+      "fallback": [
+        "probe-rs",
+        "renode"
+      ],
+      "rank": 90,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "pyocd"
+    },
+    {
+      "id": "sigrok",
+      "capabilities": [
+        "embedded-debug",
+        "signal-integrity"
+      ],
+      "source": "https://github.com/sigrokproject/sigrok-cli",
+      "docs": "https://sigrok.org/wiki/Sigrok-cli",
+      "download_url": "https://sigrok.org/wiki/Downloads",
+      "package_managers": {
+        "brew": "brew install sigrok-cli",
+        "apt": "apt-get install sigrok-cli"
+      },
+      "license": "GPL-3.0-or-later",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install sigrok-cli via package manager (CLI subprocess only)",
+      "interfaces": [
+        "CLI"
+      ],
+      "probe": [
+        "sigrok-cli",
+        "--version"
+      ],
+      "verification": "Decode a sample I2C/SPI/UART .sr capture file via sigrok-cli -i capture.sr -P i2c",
+      "dependencies": "libsigrok + libsigrokdecode",
+      "limitations": "GPL-3.0: invoke via CLI subprocess only; hardware sampling requires connected logic analyzer",
+      "fallback": [
+        "renode"
+      ],
+      "rank": 91,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "scikit-rf",
+      "capabilities": [
+        "em",
+        "signal-integrity",
+        "simulation"
+      ],
+      "source": "https://github.com/scikit-rf/scikit-rf",
+      "docs": "https://scikit-rf.readthedocs.io/",
+      "download_url": "https://pypi.org/project/scikit-rf/",
+      "package_managers": {
+        "uv": "uv pip install scikit-rf"
+      },
+      "license": "BSD-3-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install scikit-rf",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Load a Touchstone .s2p network and assert return loss S11 / insertion loss S21 within spec",
+      "dependencies": "Python 3.10+, NumPy, SciPy",
+      "limitations": "Circuit/network-level S-parameter modeling; use openEMS for 3D full-wave fields",
+      "fallback": [
+        "openems",
+        "scipy"
+      ],
+      "rank": 92,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "scikit-rf"
+    },
+    {
+      "id": "fenicsx",
+      "capabilities": [
+        "fea",
+        "multiphysics",
+        "thermal",
+        "simulation"
+      ],
+      "source": "https://github.com/FEniCS/dolfinx",
+      "docs": "https://docs.fenicsproject.org/",
+      "download_url": "https://fenicsproject.org/download/",
+      "package_managers": {
+        "conda": "conda install -c conda-forge fenics-dolfinx"
+      },
+      "license": "LGPL-3.0-or-later",
+      "platforms": [
+        "Linux",
+        "macOS"
+      ],
+      "installation": "Install via conda-forge or official dolfinx Docker image",
+      "interfaces": [
+        "Python",
+        "C++"
+      ],
+      "probe": null,
+      "verification": "Solve canonical cantilever/heat PDE benchmark and verify convergence against analytic formula",
+      "dependencies": "PETSc, MPI, Gmsh/XDMF mesh",
+      "limitations": "Heavy HPC stack; prefer scripts/fea_check.py (Gmsh+SciPy) for fast linear elasticity checks",
+      "fallback": [
+        "gmsh",
+        "calculix",
+        "scipy"
+      ],
+      "rank": 93,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "pinocchio",
+      "capabilities": [
+        "robotics",
+        "physics-sim",
+        "control"
+      ],
+      "source": "https://github.com/stack-of-tasks/pinocchio",
+      "docs": "https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/",
+      "download_url": "https://pypi.org/project/pin/",
+      "package_managers": {
+        "uv": "uv pip install pin",
+        "brew": "brew install pinocchio"
+      },
+      "license": "BSD-2-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install pin (or conda-forge pinocchio)",
+      "interfaces": [
+        "Python",
+        "C++"
+      ],
+      "probe": null,
+      "verification": "Load a URDF model and verify forward kinematics, Jacobians, and inverse dynamics torques",
+      "dependencies": "Python 3.10+ and NumPy",
+      "limitations": "Analytical rigid-body kinematics/dynamics only; pair with MuJoCo for contact simulation",
+      "fallback": [
+        "mujoco",
+        "scipy"
+      ],
+      "rank": 94,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "pin"
+    },
+    {
+      "id": "genesis",
+      "capabilities": [
+        "robotics",
+        "physics-sim",
+        "simulation"
+      ],
+      "source": "https://github.com/Genesis-Embodied-AI/Genesis",
+      "docs": "https://genesis-world.readthedocs.io/",
+      "download_url": "https://pypi.org/project/genesis-world/",
+      "package_managers": {
+        "uv": "uv pip install genesis-world"
+      },
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install genesis-world",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Step a URDF/MJCF robot scene and verify energy/kinematic consistency",
+      "dependencies": "Python 3.10+, PyTorch, optional CUDA/Metal GPU",
+      "limitations": "Rapidly evolving physics engine; cross-check critical dynamics against MuJoCo or Pinocchio",
+      "fallback": [
+        "mujoco",
+        "pinocchio"
+      ],
+      "rank": 95,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "genesis-world"
+    },
+    {
+      "id": "openscad-mcp",
+      "capabilities": [
+        "cad",
+        "text-cad",
+        "mcp"
+      ],
+      "source": "https://github.com/quellant/openscad-mcp",
+      "docs": "https://github.com/quellant/openscad-mcp",
+      "download_url": "https://github.com/quellant/openscad-mcp",
+      "package_managers": {},
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install pinned release alongside openscad CLI",
+      "interfaces": [
+        "MCP"
+      ],
+      "probe": null,
+      "verification": "Verify MCP initialize/tools/list and audit exported STL with trimesh/critique.py",
+      "dependencies": "OpenSCAD CLI",
+      "limitations": "CSG mesh-only output (no analytic STEP); prefer build123d for precision mechanical CAD",
+      "fallback": [
+        "openscad",
+        "build123d"
+      ],
+      "rank": 96,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "ros-mcp-server",
+      "capabilities": [
+        "robotics",
+        "middleware",
+        "mcp"
+      ],
+      "source": "https://github.com/robotmcp/ros-mcp-server",
+      "docs": "https://github.com/robotmcp/ros-mcp-server",
+      "download_url": "https://github.com/robotmcp/ros-mcp-server",
+      "package_managers": {},
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux"
+      ],
+      "installation": "Install pinned release in a ROS 2 / rosbridge environment",
+      "interfaces": [
+        "MCP",
+        "ROS 2"
+      ],
+      "probe": null,
+      "verification": "Test read-only topic inspection in Gazebo/sim before connecting to physical robots",
+      "dependencies": "ROS 2 and rosbridge_suite",
+      "limitations": "Any physical robot motion command requires explicit human authorization and hardware E-stop",
+      "fallback": [
+        "ros2",
+        "mujoco"
+      ],
+      "rank": 97,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "openmdao",
+      "capabilities": [
+        "simulation",
+        "scientific-python",
+        "control"
+      ],
+      "source": "https://github.com/OpenMDAO/OpenMDAO",
+      "docs": "https://openmdao.org/newdocs/versions/latest/main.html",
+      "download_url": "https://pypi.org/project/openmdao/",
+      "package_managers": {
+        "uv": "uv pip install openmdao"
+      },
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install openmdao",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Optimize a coupled paraboloid/Sellar MDO benchmark and verify analytic derivative convergence",
+      "dependencies": "Python 3.10+, NumPy, SciPy",
+      "limitations": "Requires explicit component derivatives for gradient-based scaling; use scripts/mdo_optimizer.py for zero-dep LHS/Pareto/TOPSIS",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 98,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "openmdao"
+    },
+    {
+      "id": "pymoo",
+      "capabilities": [
+        "simulation",
+        "scientific-python"
+      ],
+      "source": "https://github.com/anyoptimization/pymoo",
+      "docs": "https://pymoo.org/",
+      "download_url": "https://pypi.org/project/pymoo/",
+      "package_managers": {
+        "uv": "uv pip install pymoo"
+      },
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install pymoo",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Run NSGA-II on a constrained multi-objective benchmark and assert Pareto front hypervolume",
+      "dependencies": "Python 3.10+, NumPy, SciPy",
+      "limitations": "Population-based evolutionary solvers require many evaluations; use scripts/mdo_optimizer.py for fast LHS+Pareto+TOPSIS",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 99,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "pymoo"
+    },
+    {
+      "id": "salib",
+      "capabilities": [
+        "simulation",
+        "scientific-python"
+      ],
+      "source": "https://github.com/SALib/SALib",
+      "docs": "https://salib.readthedocs.io/",
+      "download_url": "https://pypi.org/project/SALib/",
+      "package_managers": {
+        "uv": "uv pip install SALib"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install SALib",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Compute Sobol S1/ST indices on the Ishigami function against known analytical values",
+      "dependencies": "Python 3.10+, NumPy, SciPy",
+      "limitations": "Requires structured Saltelli/Morris sample matrices; use scripts/mdo_optimizer.py for fast OAT elasticity",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 100,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "SALib"
+    },
+    {
+      "id": "coolprop",
+      "capabilities": [
+        "thermal",
+        "cfd",
+        "simulation"
+      ],
+      "source": "https://github.com/CoolProp/CoolProp",
+      "docs": "http://www.coolprop.org/",
+      "download_url": "https://pypi.org/project/CoolProp/",
+      "package_managers": {
+        "uv": "uv pip install CoolProp"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install CoolProp",
+      "interfaces": [
+        "Python",
+        "C++"
+      ],
+      "probe": null,
+      "verification": "Query saturation enthalpy/density of Water and R134a against NIST reference tables",
+      "dependencies": "Python 3.10+",
+      "limitations": "Thermophysical equations of state only; pair with scripts/domains/thermo_fluids.py or OpenFOAM for flow/geometry",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 101,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "CoolProp"
+    },
+    {
+      "id": "fluids-ht",
+      "capabilities": [
+        "cfd",
+        "thermal",
+        "simulation"
+      ],
+      "source": "https://github.com/CalebBell/fluids",
+      "docs": "https://fluids.readthedocs.io/",
+      "download_url": "https://pypi.org/project/fluids/",
+      "package_managers": {
+        "uv": "uv pip install fluids ht"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install fluids ht",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Verify Darcy friction factor and heat exchanger effectiveness against analytical benchmark",
+      "dependencies": "Python 3.10+, SciPy",
+      "limitations": "1D/0D engineering correlations; escalate to OpenFOAM/SU2 for 3D CFD",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 102,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "fluids"
+    },
+    {
+      "id": "pybamm",
+      "capabilities": [
+        "simulation",
+        "thermal",
+        "scientific-python"
+      ],
+      "source": "https://github.com/pybamm-team/PyBaMM",
+      "docs": "https://docs.pybamm.org/",
+      "download_url": "https://pypi.org/project/pybamm/",
+      "package_managers": {
+        "uv": "uv pip install pybamm"
+      },
+      "license": "BSD-3-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install pybamm",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Run DFN/SPM 1C discharge simulation and verify capacity/voltage curve conservation",
+      "dependencies": "Python 3.10+, NumPy, SciPy, CasADi",
+      "limitations": "Electrochemical cell physics requires calibrated cell parameter sets; use scripts/domains/power_battery.py for fast pack sizing",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 103,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "pybamm"
+    },
+    {
+      "id": "pandapower",
+      "capabilities": [
+        "simulation",
+        "scientific-python"
+      ],
+      "source": "https://github.com/e2nIEE/pandapower",
+      "docs": "https://pandapower.readthedocs.io/",
+      "download_url": "https://pypi.org/project/pandapower/",
+      "package_managers": {
+        "uv": "uv pip install pandapower"
+      },
+      "license": "BSD-3-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install pandapower",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Solve AC power flow on a 3-bus network and assert bus voltage and line loading limits",
+      "dependencies": "Python 3.10+, pandas, NumPy, SciPy",
+      "limitations": "Grid/microgrid AC/DC power flow; use scripts/domains/power_battery.py or ngspice for board-level DC-DC",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 104,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "pandapower"
+    },
+    {
+      "id": "optiland",
+      "capabilities": [
+        "simulation",
+        "scientific-python"
+      ],
+      "source": "https://github.com/optiland/optiland",
+      "docs": "https://optiland.readthedocs.io/",
+      "download_url": "https://pypi.org/project/optiland/",
+      "package_managers": {
+        "uv": "uv pip install optiland"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install optiland",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Trace Cooke triplet rays and verify EFL, spot radius, and MTF",
+      "dependencies": "Python 3.10+, NumPy, SciPy (optional PyTorch)",
+      "limitations": "Full aberration ray-tracing; use scripts/domains/optics_imaging.py for zero-dep paraxial ABCD & sensor FOV/DOF checks",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 105,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "optiland"
+    },
+    {
+      "id": "rayoptics",
+      "capabilities": [
+        "simulation",
+        "scientific-python"
+      ],
+      "source": "https://github.com/mjhoptics/ray-optics",
+      "docs": "https://ray-optics.readthedocs.io/",
+      "download_url": "https://pypi.org/project/rayoptics/",
+      "package_managers": {
+        "uv": "uv pip install rayoptics"
+      },
+      "license": "BSD-3-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install rayoptics",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Load standard doublet prescription and check paraxial EFL and spherical aberration",
+      "dependencies": "Python 3.10+, NumPy, SciPy",
+      "limitations": "Geometrical/paraxial optical analysis; pair with Optiland for differentiable optimization",
+      "fallback": [
+        "optiland",
+        "scipy"
+      ],
+      "rank": 106,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "rayoptics"
+    },
+    {
+      "id": "yosys",
+      "capabilities": [
+        "firmware",
+        "simulation"
+      ],
+      "source": "https://github.com/YosysHQ/yosys",
+      "docs": "https://yosyshq.readthedocs.io/projects/yosys/en/latest/",
+      "download_url": "https://github.com/YosysHQ/oss-cad-suite-build/releases",
+      "package_managers": {
+        "brew": "brew install yosys",
+        "apt": "apt-get install yosys"
+      },
+      "license": "ISC",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "Install via brew/apt or OSS CAD Suite",
+      "interfaces": [
+        "CLI"
+      ],
+      "probe": [
+        "yosys",
+        "-V"
+      ],
+      "verification": "yosys -p 'read_verilog top.v; hierarchy -check; proc; check -assert; synth'",
+      "dependencies": "Standalone binary or OSS CAD Suite",
+      "limitations": "RTL synthesis/netlist check; pair with Verilator/Cocotb for functional simulation and scripts/domains/hdl_audit.py for zero-dep pre-lint",
+      "fallback": [
+        "verilator"
+      ],
+      "rank": 107,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "verilator",
+      "capabilities": [
+        "firmware",
+        "simulation",
+        "host-test"
+      ],
+      "source": "https://github.com/verilator/verilator",
+      "docs": "https://verilator.org/guide/latest/",
+      "download_url": "https://github.com/verilator/verilator/releases",
+      "package_managers": {
+        "brew": "brew install verilator",
+        "apt": "apt-get install verilator"
+      },
+      "license": "LGPL-3.0-only OR Artistic-2.0",
+      "platforms": [
+        "Linux",
+        "macOS"
+      ],
+      "installation": "Install via brew/apt or OSS CAD Suite",
+      "interfaces": [
+        "CLI",
+        "C++"
+      ],
+      "probe": [
+        "verilator",
+        "--version"
+      ],
+      "verification": "verilator --lint-only -Wall top.sv",
+      "dependencies": "C++ compiler for compiled cycle-accurate simulation",
+      "limitations": "Cycle-accurate 2-state simulation (not 4-state gate timing); run scripts/domains/hdl_audit.py when absent",
+      "fallback": [
+        "clang"
+      ],
+      "rank": 108,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "cocotb",
+      "capabilities": [
+        "firmware",
+        "simulation",
+        "host-test"
+      ],
+      "source": "https://github.com/cocotb/cocotb",
+      "docs": "https://docs.cocotb.org/",
+      "download_url": "https://pypi.org/project/cocotb/",
+      "package_managers": {
+        "uv": "uv pip install cocotb"
+      },
+      "license": "BSD-3-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install cocotb",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Execute pytest/cocotb RTL testbench on Verilator or Icarus Verilog",
+      "dependencies": "Python 3.10+ and an RTL simulator (Verilator / Icarus Verilog)",
+      "limitations": "Requires compiled RTL simulator backend",
+      "fallback": [
+        "verilator"
+      ],
+      "rank": 109,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "cocotb"
+    },
+    {
+      "id": "openlane",
+      "capabilities": [
+        "simulation",
+        "firmware"
+      ],
+      "source": "https://github.com/efabless/openlane2",
+      "docs": "https://openlane2.readthedocs.io/",
+      "download_url": "https://github.com/efabless/openlane2/releases",
+      "package_managers": {
+        "uv": "uv pip install openlane"
+      },
+      "license": "Apache-2.0",
+      "platforms": [
+        "Linux",
+        "macOS"
+      ],
+      "installation": "Install OpenLane 2 via Nix or Docker alongside Sky130/GF180 PDK",
+      "interfaces": [
+        "CLI",
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Run RTL-to-GDSII signoff flow on a counter macro with 0 Magic DRC & Netgen LVS errors",
+      "dependencies": "OpenROAD, Yosys, Magic, Netgen, PDK",
+      "limitations": "Heavy ASIC tapeout stack; verify RTL synthesis readiness with scripts/domains/hdl_audit.py and Yosys first",
+      "fallback": [
+        "yosys",
+        "verilator"
+      ],
+      "rank": 110,
+      "validated": [],
+      "source_status": "documented; function untested"
+    },
+    {
+      "id": "open3d",
+      "capabilities": [
+        "mesh-check",
+        "mesh",
+        "cad"
+      ],
+      "source": "https://github.com/isl-org/Open3D",
+      "docs": "https://www.open3d.org/docs/release/",
+      "download_url": "https://pypi.org/project/open3d/",
+      "package_managers": {
+        "uv": "uv pip install open3d"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install open3d",
+      "interfaces": [
+        "Python",
+        "C++"
+      ],
+      "probe": null,
+      "verification": "Align two 3D scans via ICP and compute point-to-mesh signed deviation percentiles",
+      "dependencies": "Python 3.10-3.12, NumPy",
+      "limitations": "Dense point-cloud metrology; use scripts/domains/metrology_qa.py for zero-dep GD&T flatness, ISO 286 fits, and SPC",
+      "fallback": [
+        "trimesh"
+      ],
+      "rank": 111,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "open3d"
+    },
+    {
+      "id": "python-control",
+      "capabilities": [
+        "control",
+        "simulation",
+        "scientific-python"
+      ],
+      "source": "https://github.com/python-control/python-control",
+      "docs": "https://python-control.readthedocs.io/",
+      "download_url": "https://pypi.org/project/control/",
+      "package_managers": {
+        "uv": "uv pip install control"
+      },
+      "license": "BSD-3-Clause",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install control",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Compute Bode gain/phase margins and LQR state-feedback poles for a second-order plant",
+      "dependencies": "Python 3.10+, NumPy, SciPy",
+      "limitations": "Linear/state-space control analysis; use checks.py control-sim for zero-dep nonlinear saturated PID",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 112,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "control"
+    },
+    {
+      "id": "pymatgen",
+      "capabilities": [
+        "scientific-python",
+        "simulation"
+      ],
+      "source": "https://github.com/materialsproject/pymatgen",
+      "docs": "https://pymatgen.org/",
+      "download_url": "https://pypi.org/project/pymatgen/",
+      "package_managers": {
+        "uv": "uv pip install pymatgen"
+      },
+      "license": "MIT",
+      "platforms": [
+        "Linux",
+        "macOS",
+        "Windows"
+      ],
+      "installation": "uv pip install pymatgen",
+      "interfaces": [
+        "Python"
+      ],
+      "probe": null,
+      "verification": "Query alloy/crystal phase stability or elastic tensor properties via Materials Project",
+      "dependencies": "Python 3.10+, NumPy, SciPy",
+      "limitations": "Crystallographic/ab-initio materials data; always verify certified mechanical datasheet limits (MatWeb/MMPDS) for structural parts",
+      "fallback": [
+        "scipy"
+      ],
+      "rank": 113,
+      "validated": [],
+      "source_status": "documented; function untested",
+      "distribution": "pymatgen"
     }
   ]
 }

@@ -117,14 +117,17 @@ def check_docker_image(image):
     if not docker:
         return False, {}
     chosen = image
-    insp = subprocess.run([docker, "image", "inspect", chosen], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if insp.returncode != 0 and chosen == DEFAULT_IMAGE:
-        insp2 = subprocess.run([docker, "image", "inspect", FALLBACK_IMAGE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if insp2.returncode == 0:
-            chosen = FALLBACK_IMAGE
-        else:
+    try:
+        insp = subprocess.run([docker, "image", "inspect", chosen], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        if insp.returncode != 0 and chosen == DEFAULT_IMAGE:
+            insp2 = subprocess.run([docker, "image", "inspect", FALLBACK_IMAGE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            if insp2.returncode == 0:
+                chosen = FALLBACK_IMAGE
+            else:
+                return False, {}
+        elif insp.returncode != 0:
             return False, {}
-    elif insp.returncode != 0:
+    except (OSError, subprocess.TimeoutExpired):
         return False, {}
     out = run_cmd([
         docker, "run", "--rm", "--network", "none", chosen, "sh", "-ec",

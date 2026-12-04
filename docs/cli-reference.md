@@ -47,6 +47,17 @@ python3 engineer-anything/scripts/engineer.py discover [--capability CAP] [--pro
 
 Queries [`assets/tools.json`](../engineer-anything/assets/tools.json) by capability (`cad`, `gltf`, `cgi`, `dxf`, `slice`, `pcb`, `erc`, `drc`, `c-compiler`, `javascript`, `simulation`, `robotics`, `mcp`, `quote`, ...).
 
+### `capabilities`, `route`, `compose`, and `optimize`
+
+Query the unified Capability Registry, route EN/DE engineering requests, run cross-discipline constraint propagation & selective revalidation, or execute MDO Pareto optimization & weighted TOPSIS trade studies:
+
+```bash
+python3 engineer-anything/scripts/engineer.py capabilities [--discipline ...] [--kind ...] [--trust ...] [--gate ...] [--probe-env] [--available-only]
+python3 engineer-anything/scripts/engineer.py route "Design a 4-layer USB-C KiCad PCB with waterproof PETG enclosure" [--probe-env] [--budget-tokens 5000]
+python3 engineer-anything/scripts/engineer.py compose engineer-anything/assets/compositions/electric_actuator_drive.json [--set motor.continuous_power_w=95.0] [--impact-only]
+python3 engineer-anything/scripts/engineer.py optimize mdo_problem.json [--trade-study]
+```
+
 ### `resources` and `producers`
 
 Query curated COTS CAD/EDA/CGI/AI-3D/standards libraries and manufacturing producers/distributors directly without cluttering agent context:
@@ -344,3 +355,14 @@ See `engineer-anything/benchmarks/fdm-lid-display-mount/README.md`.
 - **`scripts/adapters/fetch_pbr.py`** — Read-only Poly Haven CC0 API search & SHA-256 verified downloader
 - **`scripts/adapters/fetch_eda_part.py`** — Read-only `easyeda2kicad` wrapper & `.kicad_mod` footprint geometry/courtyard/silkscreen sanity auditor
 - **`scripts/adapters/quote_parts.py`** — Read-only BOM lifecycle (`NRND`/`EOL`) & stock risk normalizer emitting `engineer.py cost`-ready JSON
+
+---
+
+## Phase-5 Universal Runtime, Semantic EDA, ICD, HIL & Continuous Expansion Modules
+
+- **`scripts/capability_runtime.py`** — Unified Capability Registry validator (`validate-registry`), capability query (`list`), bilingual context-aware prompt router (`route`), host/venv/container environment & DAG fallback resolver (`env`), and `adapter-result-v1` contract helper
+- **`scripts/eda/sch_audit.py`** — Pure-stdlib semantic `.kicad_sch` (S-expression) and `design.json` analyzer (power rails, adjustable regulator feedback dividers, USB-C 5.1k CC pull-downs, I2C pull-ups, IC decoupling, RC filters, crystal load caps, BOM/MPN hygiene)
+- **`scripts/icd_check.py`** — Cross-disciplinary `interfaces.json` validator (`--stage`, `--design`, `--layout`, `--pcb-interface`): coordinate frames, 3D AABB keepout collisions, voltage-domain mismatches, I2C 7-bit address collisions, MCU pin-mux conflicts, watchdog/heartbeat ratios, and anti-placeholder gates
+- **`scripts/adapters/hil_link.py`** — Policy-gated Embedded HIL/simulator/logic-capture adapter (`discover`, `preflight`, `verify-log`, `verify-capture`, and `--authorize`-gated `flash`/`reset`/`erase` with JSONL audit log, exit `3` on refusal)
+- **`scripts/ecosystem_pipeline.py`** — Continuous ecosystem expansion CLI (`audit`, `check-candidate`, `scan-untrusted`, `score`)
+- **`scripts/eval_ecosystem.py`** — End-to-end comparative benchmark measuring routing accuracy (v3 vs v4), progressive-disclosure token savings, host fallback coverage, 14-case defect detection (TPR/FPR), and deterministic latency

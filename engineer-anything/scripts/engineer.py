@@ -22,6 +22,12 @@ import package as print_package  # noqa: E402  (stdlib-only sibling module)
 SKILL = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL.parent
 ASSETS = SKILL / "assets"
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import capability_runtime as cap_rt  # noqa: E402
+import compose_runtime as comp_rt  # noqa: E402
+import mdo_optimizer as mdo_opt  # noqa: E402
 
 GATES = (
     "requirements", "architecture",
@@ -348,6 +354,7 @@ def python_environment(python=None):
 def discover(capability, probe, env=None):
     registry = load(ASSETS / "tools.json")
     env = env or python_environment()
+    rt_env = cap_rt.detect_environment(use_cache=True, check_docker=False)
     for tool in registry["tools"]:
         if capability and capability not in tool["capabilities"]:
             continue
@@ -357,12 +364,19 @@ def discover(capability, probe, env=None):
             candidates = [command[0]]
             for pattern in tool.get("paths", []):
                 candidates.extend(sorted(glob.glob(pattern), reverse=True) if "*" in pattern else [pattern])
-            executable = next((path for name in candidates if (path := shutil.which(name))), None)
+            executable = next(
+                (path for name in candidates
+                 if (path := shutil.which(name)) or (Path(name).is_file() and os.access(name, os.X_OK) and (path := name))),
+                None,
+            )
         local_version, python_env = None, None
         if tool.get("distribution"):
             dist = tool["distribution"]
             if env["versions"].get(dist):
                 local_version, python_env = env["versions"][dist], env["python"]
+            elif dist in rt_env["packages"]:
+                local_version = rt_env["packages"][dist]["version"]
+                python_env = rt_env["packages"][dist]["python"]
             elif env["running_versions"].get(dist):
                 local_version, python_env = env["running_versions"][dist], sys.executable
         result = {
@@ -449,6 +463,8 @@ def doctor(probe=False):
     if not detected_by_cap.get("slice"):
         recommendations.append("Install PrusaSlicer or OrcaSlicer locally, or use hardware-engineering-bench:debian13")
 
+    cap_reg = cap_rt.load_registry()
+    rt_env = cap_rt.detect_environment(use_cache=True, check_docker=False)
     return {
         "os": platform.system(),
         "arch": platform.machine(),
@@ -458,10 +474,12 @@ def doctor(probe=False):
             "error": env["error"], "candidates": env["candidates"],
         },
         "render_python": render_env,
+        "python_environments_detected": list(rt_env["python_environments"].keys()),
         "runtimes": runtimes,
         "benchmark_docker_image_ready": docker_image_ready,
         "detected_tools": [row["id"] for row in rows if row["local_status"] == "detected"],
         "verified_in_registry": [row["id"] for row in rows if row["validated_environments"] > 0],
+        "registered_capabilities_count": len(cap_reg["capabilities"]),
         "discipline_readiness": readiness,
         "recommendations": recommendations,
     }
@@ -850,6 +868,29 @@ def main():
     prod_cmd.add_argument("--region", help="Filter by region substring (e.g. EU, US, Global)")
     prod_cmd.add_argument("--api-only", action="store_true", help="Only list producers with documented API endpoints")
 
+    cap_cmd = commands.add_parser("capabilities", help="Query the unified Capability Registry with optional host fallback resolution")
+    cap_cmd.add_argument("--discipline", choices=DISCIPLINES, help="Filter by engineering discipline")
+    cap_cmd.add_argument("--kind", choices=("native-module", "cli-adapter", "external-tool", "mcp-optional", "reference-block"))
+    cap_cmd.add_argument("--trust", choices=cap_rt.TRUST_TIERS)
+    cap_cmd.add_argument("--gate", choices=sorted(GATES))
+    cap_cmd.add_argument("--probe-env", action="store_true", help="Resolve host/venv/container availability and fallback chains")
+    cap_cmd.add_argument("--available-only", action="store_true", help="Return only capabilities executable in the current environment (or via fallback)")
+
+    route_cmd = commands.add_parser("route", help="Context-aware routing from user prompt to minimal skills, regimes, capabilities, and progressive-disclosure refs")
+    route_cmd.add_argument("prompt", help="User engineering request (EN/DE)")
+    route_cmd.add_argument("--probe-env", action="store_true", help="Resolve each planned capability against local host/venv/Docker tools and fallbacks")
+    route_cmd.add_argument("--budget-tokens", type=int, help="Optional token budget ceiling for progressive-disclosure references")
+
+    comp_cmd = commands.add_parser("compose", help="Run cross-disciplinary product composition, constraint propagation & selective revalidation")
+    comp_cmd.add_argument("composition", type=Path, help="Path to product-composition-v1 JSON")
+    comp_cmd.add_argument("--set", dest="overrides", action="append", default=[], help="Override parameter as key=value")
+    comp_cmd.add_argument("--changed", action="append", default=[], help="Parameter(s) modified for selective revalidation")
+    comp_cmd.add_argument("--impact-only", action="store_true", help="Compute transitive change-impact cone without running stages")
+
+    opt_cmd = commands.add_parser("optimize", help="Run Multidisciplinary Design Optimization (LHS DoE, Pareto front, TOPSIS, sensitivity)")
+    opt_cmd.add_argument("problem", type=Path, help="Path to MDO problem JSON (or trade-study JSON with --trade-study)")
+    opt_cmd.add_argument("--trade-study", action="store_true", help="Run weighted TOPSIS trade study across discrete architectures")
+
     args = parser.parse_args()
     try:
         if args.command == "discover":
@@ -898,6 +939,23 @@ def main():
             result = query_resources(args.category, args.discipline, args.fmt, args.search)
         elif args.command == "producers":
             result = query_producers(args.process, args.region, args.api_only)
+        elif args.command == "capabilities":
+            env = cap_rt.detect_environment() if (args.probe_env or args.available_only) else None
+            result = cap_rt.query_capabilities(
+                args.discipline, args.kind, args.trust, args.gate, args.available_only, env,
+            )
+        elif args.command == "route":
+            result = cap_rt.route_request(
+                args.prompt, probe_env=args.probe_env, budget_tokens=args.budget_tokens,
+            )
+        elif args.command == "compose":
+            overrides = comp_rt._parse_overrides(args.overrides)
+            result = comp_rt.run_composition(
+                args.composition, overrides=overrides, changed_params=args.changed, dry_run=args.impact_only,
+            )
+        elif args.command == "optimize":
+            data = load(args.problem)
+            result = mdo_opt.run_trade_study(data) if args.trade_study else mdo_opt.run_optimization(data)
         elif args.command == "manifest":
             result = {"sha256": hash_tree(args.root.resolve(), args.output.resolve())}
             if not result["sha256"]:

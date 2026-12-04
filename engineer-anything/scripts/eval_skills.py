@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Phase-3E Cross-Client Skill Discovery, Token-Budget & Bilingual Prompt-Trigger Eval Harness."""
+"""Cross-Client Skill Discovery, Token-Budget & Bilingual Prompt-Routing Eval Harness (v4)."""
 import json
 import re
 import sys
 from pathlib import Path
 
-SKILL_DIR = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = Path(__file__).resolve().parent
+SKILL_DIR = SCRIPTS_DIR.parent
 REPO_ROOT = SKILL_DIR.parent
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import capability_runtime as cap_rt  # noqa: E402
 
 SKILLS = (
     "engineer-anything",
@@ -64,7 +69,8 @@ EVAL_PROMPTS += RENDER_PROMPTS
 # Discovery budget: v3.0 baseline 903 tokens + 10 %
 DISCOVERY_TOKEN_BUDGET = 993
 
-ROUTING_RULES = {
+# Retained as explicit v3.x keyword baseline for before/after comparison in eval_ecosystem.py
+LEGACY_ROUTING_RULES = {
     "cgi-3d-assets": ("after effects", "fighter jet", "pbr", "low-poly", "blender", "unreal", "unity", "glb", "usd", "uvs", "3d model", "game asset",
                       "rendering", "explosionsansicht", "exploded view", "produktbild", "product shot", "product image"),
     "parametric-cad": ("parametric", "bracket", "enclosure", "gehäuse", "flange", "o-ring", "step", "cad", "reconstruct", "konstruiere",
@@ -82,17 +88,57 @@ ROUTING_RULES = {
 }
 
 
-def route_prompt(prompt):
+def legacy_route_prompt(prompt):
     low = prompt.lower()
-    active = []
-    for skill, keywords in ROUTING_RULES.items():
-        if any(k in low for k in keywords):
-            active.append(skill)
-    return active
+    return [skill for skill, keywords in LEGACY_ROUTING_RULES.items() if any(k in low for k in keywords)]
+
+
+def route_prompt(prompt):
+    return cap_rt.route_request(prompt, probe_env=False)["active_skills"]
+
+
+def score_routing(prompts, router_fn):
+    results = []
+    tp = fp = fn = exact = recall_hits = 0
+    for prompt, expected in prompts:
+        predicted = router_fn(prompt)
+        exp_set, pred_set = set(expected), set(predicted)
+        tp += len(exp_set & pred_set)
+        fp += len(pred_set - exp_set)
+        fn += len(exp_set - pred_set)
+        hit = exp_set.issubset(pred_set)
+        is_exact = (exp_set == pred_set)
+        if hit:
+            recall_hits += 1
+        if is_exact:
+            exact += 1
+        results.append({
+            "prompt": prompt,
+            "expected": expected,
+            "predicted": predicted,
+            "false_positives": sorted(pred_set - exp_set),
+            "false_negatives": sorted(exp_set - pred_set),
+            "exact_match": is_exact,
+            "pass": hit,
+        })
+    precision = tp / max(tp + fp, 1)
+    recall = tp / max(tp + fn, 1)
+    f1 = (2 * precision * recall) / max(precision + recall, 1e-9)
+    return {
+        "prompt_count": len(prompts),
+        "recall_pass_count": recall_hits,
+        "exact_match_count": exact,
+        "exact_match_rate": round(exact / max(len(prompts), 1), 4),
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(f1, 4),
+        "false_positive_total": fp,
+        "false_negative_total": fn,
+        "results": results,
+    }
 
 
 def run_eval():
-    # 1. Measure frontmatter & body token/word budgets across all 11 skills
     budgets = []
     total_frontmatter_words = 0
     budget_ok = True
@@ -111,19 +157,13 @@ def run_eval():
             budget_ok = False
         budgets.append({"skill": name, "frontmatter_words": fm_words, "body_words": body_words, "body_lines": body_lines, "pass": ok})
 
-    # 2. Evaluate bilingual prompt routing recall across all 10 domain skills
-    prompt_results = []
-    matched = 0
-    for prompt, expected in EVAL_PROMPTS:
-        predicted = route_prompt(prompt)
-        hit = all(e in predicted for e in expected)
-        if hit:
-            matched += 1
-        prompt_results.append({"prompt": prompt, "expected": expected, "predicted": predicted, "pass": hit})
+    v4_metrics = score_routing(EVAL_PROMPTS, route_prompt)
+    v3_baseline = score_routing(EVAL_PROMPTS, legacy_route_prompt)
 
-    recall = matched / len(EVAL_PROMPTS)
+    prompt_recall = v4_metrics["recall_pass_count"] / len(EVAL_PROMPTS)
     tokens = int(round(total_frontmatter_words * 1.35))
-    passed = budget_ok and recall == 1.0 and tokens <= DISCOVERY_TOKEN_BUDGET
+    passed = (budget_ok and prompt_recall == 1.0 and v4_metrics["precision"] >= 0.95
+              and tokens <= DISCOVERY_TOKEN_BUDGET)
     return {
         "skill_count": len(SKILLS),
         "total_discovery_frontmatter_words": total_frontmatter_words,
@@ -131,10 +171,20 @@ def run_eval():
         "discovery_token_budget": DISCOVERY_TOKEN_BUDGET,
         "budget_pass": budget_ok,
         "prompt_eval_count": len(EVAL_PROMPTS),
-        "prompt_eval_passed": matched,
-        "prompt_recall": round(recall, 4),
+        "prompt_eval_passed": v4_metrics["recall_pass_count"],
+        "prompt_recall": round(prompt_recall, 4),
+        "prompt_precision": v4_metrics["precision"],
+        "prompt_f1": v4_metrics["f1"],
+        "prompt_exact_match_rate": v4_metrics["exact_match_rate"],
+        "baseline_v3_comparison": {
+            "v3_precision": v3_baseline["precision"],
+            "v3_f1": v3_baseline["f1"],
+            "v3_exact_match_rate": v3_baseline["exact_match_rate"],
+            "v3_false_positives": v3_baseline["false_positive_total"],
+            "v4_false_positives": v4_metrics["false_positive_total"],
+        },
         "skill_budgets": budgets,
-        "prompt_results": prompt_results,
+        "prompt_results": v4_metrics["results"],
         "pass": passed,
     }
 

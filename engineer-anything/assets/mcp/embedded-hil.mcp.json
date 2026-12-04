@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "embedded-debugger-mcp": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/Adancurusul/embedded-debugger-mcp",
+        "embedded-debugger-mcp"
+      ],
+      "env": {
+        "EA_REQUIRE_FLASH_AUTHORIZATION": "1"
+      }
+    },
+    "flashprobe-mcp": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/okhsunrog/flashprobe-mcp",
+        "flashprobe-mcp"
+      ],
+      "env": {
+        "EA_REQUIRE_FLASH_AUTHORIZATION": "1"
+      }
+    }
+  }
+}

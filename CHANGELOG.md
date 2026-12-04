@@ -2,7 +2,51 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
-## [Unreleased] — product renderings
+## [5.0.0] — 2026-12-04 (Engineering Depth, Cross-Discipline Composition & MDO Optimization)
+
+The skill version in `engineer-anything/SKILL.md` goes from `3.1.0` to `5.0.0`. This release is built on top of
+everything merged through PR #15 (WP1–WP10, `fdm-lid-display-mount` benchmark, product renderings below).
+
+### Added
+- **Absorbed Underserved Engineering Domain Solvers (`scripts/domains/`):**
+  - `power_battery.py`: `Ns x Np` battery pack sizing (C-rate, ESR peak voltage sag, Peukert runtime, $I^2R$ heat, Wh/kg) and synchronous DC-DC buck converter sizing (inductor saturation margin, C+ESR ripple, loss breakdown, efficiency, $T_j$).
+  - `thermo_fluids.py`: Exact Churchill Darcy-Weisbach pipe/duct flow pressure drop & shaft power, plus finned heatsink natural/forced convection + radiation solver ($R_{sa}$, fin efficiency, $T_j$ margin, $\Delta P$, mass).
+  - `optics_imaging.py`: Multi-element paraxial ABCD ray-transfer matrix tracer (EFL, BFL) and camera/sensor imaging budget (FOV, mm/px, Nyquist vs. Rayleigh Airy diffraction limit, Depth of Field).
+  - `metrology_qa.py`: SPC capability ($C_p$, $C_{pk}$, DPMO, Western Electric run rules), ISO 286-1/-2 hole/shaft fit calculator (`H5–H11` × `f/g/h/js/k/m/n/p`), and pure-stdlib Jacobi PCA 3D GD&T flatness auditor.
+  - `hdl_audit.py`: Pure-stdlib static Verilog/SystemVerilog synthesis linter (blocking in sequential, non-blocking in combinational, inferred latches, multi-driven signals, non-synthesizable delays, optional `--verilator`).
+- **Cross-Discipline Composition & Selective Revalidation (`scripts/compose_runtime.py` + `assets/compositions/`):**
+  - AST-whitelisted safe constraint propagation across coupled disciplines, transitive artifact/discipline impact cones, selective revalidation (40% compute saved on power-surge scenario), and 3 reusable product compositions (`electric_actuator_drive.json`, `smart_vision_camera.json`, `autonomous_sensor_node.json`).
+- **Multidisciplinary Design Optimization & Sensitivity (`scripts/mdo_optimizer.py`):**
+  - Seeded Latin Hypercube DoE, constraint filtering with honest infeasibility reporting, exact non-dominated Pareto front extraction, TOPSIS compromise ranking, local pattern refinement, normalized OAT sensitivity elasticities, and weighted TOPSIS trade studies.
+- **Unified CLI Integration (`engineer.py`):** Added `compose` and `optimize` subcommands.
+- **Deep Ecosystem Intelligence & Independent Held-Out Benchmarks:**
+  - Expanded `ecosystem_evaluations.json` (21 → **39** projects), `tools.json` (97 → **113** tools), and `capabilities.json` (45 → **58** capabilities, 38 verified-stdlib, 96.55% effective host coverage).
+  - Added `scripts/eval_v5_independent.py` (20 unseen held-out prompts: 100% recall / 90.62% precision / 95.08% F1 / 100% capability recall / 68.59% token savings; 3-way MDO benchmarks cutting bracket mass 49.1%, heatsink mass 51.3% & ΔP 74.8%, battery/buck mass & cost 55.6% while lifting efficiency +1.10%; 12/12 composition/domain defect checks; honest infeasible-problem experiment).
+  - Added `tests/test_v5_absorption.py` and `docs/v5-absorption-report.md`.
+
+---
+
+## [4.0.0] — 2026-12-04 (Universal Capability Architecture & Ecosystem Consolidation)
+
+### Added
+- **Universal Capability Registry & Runtime:** `assets/capabilities.json`, `scripts/capability_runtime.py` (`adapter-result-v1`, word-boundary bilingual routing, acyclic fallback DAGs, progressive disclosure), and `engineer.py capabilities` / `route` subcommands.
+- **Consolidated High-Value Capabilities:** `scripts/eda/sch_audit.py` (semantic `.kicad_sch` / `design.json` power-tree, USB-C CC, I2C pull-up, decoupling, RC/crystal & BOM auditor), `scripts/pcb_review.py` v2 (fab profiles & multi-regime DFM), `scripts/icd_check.py` (cross-disciplinary `interfaces.json` validator), `scripts/adapters/hil_link.py` (policy-gated Embedded HIL/simulator/capture adapter), and optional MCP templates (`embedded-hil.mcp.json`, `code-eda.mcp.json`).
+- **Continuous Ecosystem Expansion Pipeline:** `scripts/ecosystem_pipeline.py` (`audit`, `check-candidate`, `scan-untrusted`, `score`), `assets/ecosystem_evaluations.json`, `references/ecosystem-expansion.md`, `scripts/eval_ecosystem.py`, `tests/test_phase5_ecosystem.py`, and `docs/ecosystem-report.md`.
+
+### Changed
+- The capability router (`capability_runtime.route_request`) also carries the v3.1 FDM and product-rendering
+  signals (STL/mount/printer/build volume, renderings/exploded view/product image); `eval_skills.py` keeps the
+  FDM + render prompts and the 993-token discovery budget and additionally requires precision ≥ 0.95.
+- `engineer.py doctor`/`discover` merge both environment views: the resolved CAD/render venvs from `cad_env`
+  and the capability runtime's host/venv package scan.
+
+### Fixed
+- Added `timeout=5` to `docker image inspect` in `benchmarks/run.py` and `tests/test_benchmarks.py` to prevent hangs when Docker is installed but stopped.
+- Eliminated v3 router substring false positives (`"ble"` in `"blender"`/`"cable"`, `"cad"` in `"kicad"`).
+
+---
+
+## Product renderings (PR #15, shipped with 5.0.0)
 
 ### Added
 - **`blender_studio.py --scene scene.json`:** product renderings from a scene file (parts with material preset,

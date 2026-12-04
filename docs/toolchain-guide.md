@@ -1,12 +1,14 @@
 # Toolchain, Resources and Producers Guide
 
-**EngineerAnything** ships three machine-queryable JSON catalogs under `engineer-anything/assets/`:
+**EngineerAnything** ships five machine-queryable JSON catalogs under `engineer-anything/assets/`:
 
-- [`tools.json`](../engineer-anything/assets/tools.json) — **77 tools**, CLIs, libraries, MCP servers, official download portals (`download_url`), package-manager install commands (`package_managers`), verification fixtures, and strict runtime verification status.
+- [`capabilities.json`](../engineer-anything/assets/capabilities.json) — **65 standardized engineering capabilities** across all 10 disciplines with I/O contracts, 22-gate evidence mappings, acyclic fallback DAGs, trust tiers, side-effect boundaries, provenance, and progressive-disclosure refs.
+- [`tools.json`](../engineer-anything/assets/tools.json) — **113 tools**, CLIs, libraries, MCP servers, official download portals (`download_url`), package-manager install commands (`package_managers`), verification fixtures, and strict runtime verification status (**18 runtime-verified**).
+- [`ecosystem_evaluations.json`](../engineer-anything/assets/ecosystem_evaluations.json) — **39 evaluated external projects** scored on 9 dimensions with license policies, security gates, and integration strategies.
 - [`resources.json`](../engineer-anything/assets/resources.json) — **22 curated libraries & handbooks** (McMaster-Carr, MISUMI, GrabCAD, TraceParts, Noctua 3D, Raspberry Pi STEPs, Adafruit CAD Parts, Ruthex/CNC Kitchen, KiCad 3D Packages, SnapMagic, Ultra Librarian, `easyeda2kicad`, Octopart/Nexar, Poly Haven, ambientCG, Kenney, Quaternius, Khronos glTF, Hunyuan3D/TRELLIS, Parker O-Ring Handbook, ISO 2768, MatWeb).
 - [`producers.json`](../engineer-anything/assets/producers.json) — **15 manufacturing producers & distributors** (JLCPCB, PCBWay, Eurocircuits, AISLER, OSH Park, SendCutSend, JLC3DP/JLCNC, Xometry, Fractory, Craftcloud, CNCmadness/Armattan Carbon Fiber, DigiKey, Mouser, LCSC, Accu) with accepted formats, regions, MOQs, capabilities, and API links.
 
-Query them on demand via `engineer.py discover`, `engineer.py resources`, and `engineer.py producers`.
+Query them on demand via `engineer.py capabilities`, `engineer.py route`, `engineer.py discover`, `engineer.py resources`, and `engineer.py producers`.
 
 ## Verified vs. documented discipline
 

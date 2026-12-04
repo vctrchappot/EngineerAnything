@@ -1,0 +1,86 @@
+{
+  "schema": "product-composition-v1",
+  "id": "autonomous-sensor-node",
+  "name": "Autonomous Field Environmental & Thermal Control Node",
+  "description": "Coupled battery, airflow sampling duct, closed-loop PID thermal controller, and divider circuit composition.",
+  "disciplines": [
+    "pcb-electronics",
+    "embedded-firmware",
+    "engineering-simulation",
+    "mechanical-cad"
+  ],
+  "parameters": {
+    "battery.series_cells": {"value": 2, "units": "count", "discipline": "pcb-electronics"},
+    "battery.parallel_cells": {"value": 2, "units": "count", "discipline": "pcb-electronics"},
+    "node.continuous_power_w": {"value": 1.8, "units": "W", "discipline": "pcb-electronics"},
+    "duct.diameter_mm": {"value": 18.0, "units": "mm", "discipline": "mechanical-cad"},
+    "duct.flow_rate_lpm": {"value": 12.0, "units": "L/min", "discipline": "engineering-simulation"},
+    "pid.kp": {"value": 4.2, "units": "gain", "discipline": "embedded-firmware"},
+    "pid.ki": {"value": 1.8, "units": "gain", "discipline": "embedded-firmware"},
+    "pid.kd": {"value": 0.12, "units": "gain", "discipline": "embedded-firmware"}
+  },
+  "couplings": [],
+  "stages": [
+    {
+      "id": "node_battery",
+      "capability_id": "pwr.battery.sizing",
+      "discipline": "pcb-electronics",
+      "depends_on_params": ["battery.series_cells", "battery.parallel_cells", "node.continuous_power_w"],
+      "depends_on_stages": [],
+      "artifacts": ["reports/node-battery.json"],
+      "evaluator": "battery-pack",
+      "spec": {
+        "series_cells": "$battery.series_cells",
+        "parallel_cells": "$battery.parallel_cells",
+        "cell_capacity_ah": 3.2,
+        "continuous_load_w": "$node.continuous_power_w",
+        "peak_load_w": 5.0,
+        "system_min_v": 5.5,
+        "min_runtime_h": 18.0
+      }
+    },
+    {
+      "id": "sampling_duct",
+      "capability_id": "sim.thermo.duct-flow",
+      "discipline": "engineering-simulation",
+      "depends_on_params": ["duct.diameter_mm", "duct.flow_rate_lpm"],
+      "depends_on_stages": [],
+      "artifacts": ["cad/sampling-duct.step", "reports/duct-flow.json"],
+      "evaluator": "duct-flow",
+      "spec": {
+        "fluid": "air",
+        "shape": "circular",
+        "diameter_mm": "$duct.diameter_mm",
+        "length_mm": 160.0,
+        "flow_rate_lpm": "$duct.flow_rate_lpm",
+        "minor_loss_k": 1.5,
+        "max_pressure_drop_pa": 15.0
+      }
+    },
+    {
+      "id": "thermal_pid",
+      "capability_id": "sim.control.pid",
+      "discipline": "embedded-firmware",
+      "depends_on_params": ["pid.kp", "pid.ki", "pid.kd"],
+      "depends_on_stages": [],
+      "artifacts": ["firmware/src/pid.c", "reports/pid-sim.json"],
+      "evaluator": "control-sim",
+      "spec": {
+        "name": "chamber_temp_pid",
+        "setpoint": 40.0,
+        "initial_value": 20.0,
+        "kp": "$pid.kp",
+        "ki": "$pid.ki",
+        "kd": "$pid.kd",
+        "plant_gain": 1.0,
+        "plant_tau_s": 2.0,
+        "duration_s": 15.0,
+        "dt_s": 0.01,
+        "u_min": 0.0,
+        "u_max": 100.0,
+        "max_overshoot_pct": 12.0,
+        "max_steady_state_error": 0.5
+      }
+    }
+  ]
+}

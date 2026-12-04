@@ -1,0 +1,964 @@
+{
+  "schema_version": 1,
+  "last_updated": "2026-12-04",
+  "rubric_dimensions": [
+    "capability",
+    "engineering_depth",
+    "reliability",
+    "maturity",
+    "interoperability",
+    "maintenance",
+    "license_compatibility",
+    "security",
+    "incremental_value"
+  ],
+  "integration_strategies": [
+    "native-reimplementation",
+    "licensed-reuse",
+    "upstream-dependency",
+    "cli-adapter",
+    "mcp-optional",
+    "knowledge-consolidation",
+    "catalog-reference-only",
+    "rejected"
+  ],
+  "evaluations": [
+    {
+      "id": "kicad-happy",
+      "name": "kicad-happy",
+      "repo": "https://github.com/aklofas/kicad-happy",
+      "category": "eda-agent-skills",
+      "disciplines": ["pcb-electronics", "engineering-simulation", "systems-industrial-design"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 5,
+        "reliability": 4,
+        "maturity": 4,
+        "interoperability": 4,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 4,
+        "incremental_value": 5
+      },
+      "overall_score": 4.56,
+      "strongest_capabilities": [
+        "Direct KiCad S-expression schematic parsing (.kicad_sch KiCad 5-10) without GUI plugins",
+        "Automated power-tree tracing and regulator feedback voltage-divider math",
+        "Subcircuit recognition (RC/LC filters, I2C/SPI/CAN pull-ups, crystal load caps, decoupling)",
+        "Fab-capability DFM cross-checks (JLCPCB, PCBWay) and EMC pre-compliance prompts"
+      ],
+      "limitations_and_risks": [
+        "KiCad-centric only; lacks mechanical CAD, additive/subtractive, firmware HIL, or multi-discipline ICD gates",
+        "External datasheet downloading requires network access and untrusted PDF parsing hygiene"
+      ],
+      "decision": "native-reimplementation",
+      "integration_notes": "Consolidated its strongest semantic schematic/power-tree/bus/filter analysis concepts natively into pure-stdlib scripts/eda/sch_audit.py and fab-profile DFM rules into scripts/pcb_review.py (using our own sexpr.py parser, zero external deps). Cataloged in tools.json."
+    },
+    {
+      "id": "kicad-skills",
+      "name": "kicad-skills",
+      "repo": "https://github.com/IxTechCrypto/kicad-skills",
+      "category": "eda-agent-skills",
+      "disciplines": ["pcb-electronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 4,
+        "engineering_depth": 5,
+        "reliability": 4,
+        "maturity": 4,
+        "interoperability": 4,
+        "maintenance": 4,
+        "license_compatibility": 5,
+        "security": 4,
+        "incremental_value": 5
+      },
+      "overall_score": 4.33,
+      "strongest_capabilities": [
+        "Regime-based progressive disclosure (kicad-highcurrent, kicad-highspeed, kicad-rf-lowpower, kicad-newpart)",
+        "IPC-7351B footprint verification and pin-parity checks",
+        "Zero-tolerance ERC/DRC/zone-refill gate enforcement and compliance evals"
+      ],
+      "limitations_and_risks": [
+        "Targeted specifically at KiCad 10 workflows; single-discipline electronics focus"
+      ],
+      "decision": "native-reimplementation",
+      "integration_notes": "Integrated regime-aware PCB DFM checks (standard, high-current, high-speed, rf-lowpower) into scripts/pcb_review.py and regime-aware progressive routing into scripts/capability_runtime.py. Cataloged in tools.json."
+    },
+    {
+      "id": "claude-hardware-in-the-loop",
+      "name": "claude-hardware-in-the-loop",
+      "repo": "https://github.com/Kemerd/claude-hardware-in-the-loop",
+      "category": "agentic-hardware-framework",
+      "disciplines": ["pcb-electronics", "mechanical-cad", "embedded-firmware", "engineering-simulation"],
+      "license": "HIL-ASA-1.0 (Source-Available)",
+      "license_policy": "source-available-no-code-reuse",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 5,
+        "reliability": 4,
+        "maturity": 3,
+        "interoperability": 3,
+        "maintenance": 4,
+        "license_compatibility": 2,
+        "security": 4,
+        "incremental_value": 4
+      },
+      "overall_score": 3.78,
+      "strongest_capabilities": [
+        "Generator-first PCB + CadQuery enclosure + hardware-independent firmware control core",
+        "Anti-shortcut validation gates rejecting placeholder stubs",
+        "Seed-sweep simulation matrices and virtual-twin HIL loop"
+      ],
+      "limitations_and_risks": [
+        "Source-available HIL-ASA-1.0 license prohibits redistributing/repackaging tooling; ZERO code reuse permitted",
+        "Claude Code-specific workflow assumptions reduce provider independence"
+      ],
+      "decision": "knowledge-consolidation",
+      "integration_notes": "Strictly NO code reused due to HIL-ASA-1.0 license. Independently strengthened EngineerAnything's own anti-placeholder contract checks in icd_check.py and policy-gated HIL harness in adapters/hil_link.py while preserving MIT license and provider independence."
+    },
+    {
+      "id": "openforma",
+      "name": "OpenForma (Mapped-Assembly / caid-technologies)",
+      "repo": "https://github.com/Mapped-Assembly/OpenForma",
+      "category": "agentic-hardware-workspace",
+      "disciplines": ["mechanical-cad", "pcb-electronics", "robotics-mechatronics", "systems-industrial-design"],
+      "license": "Open-Source (verify upstream LICENSE before code reuse)",
+      "license_policy": "verify-before-reuse",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 4,
+        "engineering_depth": 4,
+        "reliability": 3,
+        "maturity": 3,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 4,
+        "security": 4,
+        "incremental_value": 4
+      },
+      "overall_score": 3.89,
+      "strongest_capabilities": [
+        "Inspectable multi-domain artifact packages (CAD, wiring diagrams, BOM, assembly) from structured intent",
+        "Typed cross-domain validation boundaries catching voltage mismatches and pin conflicts",
+        "Open CLI + MCP + Agent Skills compatibility"
+      ],
+      "limitations_and_risks": [
+        "Early-stage workspace ecosystem; electrical checks are rule-level rather than full KiCad ERC/DRC/SPICE/FEA"
+      ],
+      "decision": "native-reimplementation",
+      "integration_notes": "Inspired EngineerAnything's native cross-disciplinary ICD contract validator (scripts/icd_check.py) checking voltage compatibility, I2C address collisions, pin conflicts, and mechanical keepout collisions. Cataloged in tools.json."
+    },
+    {
+      "id": "build-hardware-with-ai",
+      "name": "build-hardware-with-ai (ecosystem movement & reference workflows)",
+      "repo": "https://github.com/Seeed-Solution/codecraft-ai-hardware",
+      "category": "ecosystem-workflows",
+      "disciplines": ["embedded-firmware", "pcb-electronics", "mechanical-cad"],
+      "license": "Various (verify per repository)",
+      "license_policy": "verify-before-reuse",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 3,
+        "engineering_depth": 3,
+        "reliability": 3,
+        "maturity": 3,
+        "interoperability": 4,
+        "maintenance": 3,
+        "license_compatibility": 4,
+        "security": 3,
+        "incremental_value": 3
+      },
+      "overall_score": 3.22,
+      "strongest_capabilities": [
+        "Structured AGENTS.md board support package (BSP) boundaries for edge/ESP32 firmware generation",
+        "End-to-end idea-to-prototype framing across schematics, enclosures, and firmware"
+      ],
+      "limitations_and_risks": [
+        "Fragmented across multiple community repositories with no single canonical benchmarked runtime",
+        "Many community repos lack deterministic verification gates or reproducibility proofs"
+      ],
+      "decision": "knowledge-consolidation",
+      "integration_notes": "EngineerAnything already surpasses generic prompt-to-hardware guides with 15 reproducible benchmarks and 22 gates; adopted clean BSP hardware-contract validation concepts in icd_check.py."
+    },
+    {
+      "id": "vibe-hardware",
+      "name": "vibe-hardware / vibe-hardware-mcp",
+      "repo": "https://github.com/calligraphysystems-admin/vibe-hardware-mcp",
+      "category": "eda-mcp-server",
+      "disciplines": ["pcb-electronics", "mechanical-cad", "embedded-firmware"],
+      "license": "Verify upstream LICENSE",
+      "license_policy": "verify-before-reuse",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 3,
+        "engineering_depth": 3,
+        "reliability": 3,
+        "maturity": 2,
+        "interoperability": 4,
+        "maintenance": 3,
+        "license_compatibility": 3,
+        "security": 3,
+        "incremental_value": 2
+      },
+      "overall_score": 2.89,
+      "strongest_capabilities": [
+        "MCP packaging for IoT PCB + build123d enclosure workflows",
+        "Zero-DRC routing loop aspiration for ESP32/STM32 boards"
+      ],
+      "limitations_and_risks": [
+        "EngineerAnything already has a deterministic, container-verified JSON->KiCad->Freerouting->DRC 0/0/0 pipeline (scripts/eda/ + benchmark #15)",
+        "Low maturity and unverified security posture for arbitrary MCP execution"
+      ],
+      "decision": "catalog-reference-only",
+      "integration_notes": "Retained EngineerAnything's stronger, already-verified scripts/eda/ pipeline as primary; documented as optional ecosystem reference only."
+    },
+    {
+      "id": "awesome-hardware-skills",
+      "name": "awesome-hardware-skills",
+      "repo": "https://github.com/chopinfeng/awesome-hardware-skills",
+      "category": "curated-directory",
+      "disciplines": ["pcb-electronics", "embedded-firmware", "robotics-mechatronics", "mechanical-cad"],
+      "license": "Open-Source Directory",
+      "license_policy": "reference-index",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 3,
+        "engineering_depth": 2,
+        "reliability": 3,
+        "maturity": 3,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 5,
+        "security": 4,
+        "incremental_value": 4
+      },
+      "overall_score": 3.67,
+      "strongest_capabilities": [
+        "Broad ecosystem discovery index covering embedded, RTOS, FPGA/HDL, EDA, robotics, and verification ladders",
+        "Clear separation between static checks, simulation, and physical hardware execution"
+      ],
+      "limitations_and_risks": [
+        "Curation list only (no executable runtime, no automated verification or security vetting of linked repos)"
+      ],
+      "decision": "knowledge-consolidation",
+      "integration_notes": "Used as an upstream discovery seed for our continuous expansion workflow (references/ecosystem-expansion.md) and expanded tools.json with vetted high-value entries (probe-rs, pyocd, sigrok, agentic-hil, circuit-synth, kikit, ibom, jlcparts)."
+    },
+    {
+      "id": "agentic-hardware-stack",
+      "name": "agentic-hardware-stack (multi-agent hardware infrastructure pattern)",
+      "repo": "https://github.com/agentic-hil/agentic-hil",
+      "category": "hil-infrastructure",
+      "disciplines": ["embedded-firmware", "software-interfaces", "robotics-mechatronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 4,
+        "engineering_depth": 4,
+        "reliability": 4,
+        "maturity": 3,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 5,
+        "security": 5,
+        "incremental_value": 5
+      },
+      "overall_score": 4.33,
+      "strongest_capabilities": [
+        "Policy-gated hardware-in-the-loop architecture separating read-only diagnostics from physical actuation",
+        "Debugger (probe-rs/pyOCD) + serial/CAN bus + structured state management for coding agents"
+      ],
+      "limitations_and_risks": [
+        "Requires physical bench hardware for live silicon loops; offline simulation needed as fallback"
+      ],
+      "decision": "cli-adapter",
+      "integration_notes": "Implemented native policy-gated HIL adapter scripts/adapters/hil_link.py + assets/mcp/embedded-hil.mcp.json template + tools.json entries for agentic-hil, embedded-debugger-mcp, flashprobe-mcp, pyocd, sigrok."
+    },
+    {
+      "id": "circuit-synth",
+      "name": "circuit-synth (and kicad-sch-api)",
+      "repo": "https://github.com/circuit-synth/circuit-synth",
+      "category": "code-eda",
+      "disciplines": ["pcb-electronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 4,
+        "engineering_depth": 4,
+        "reliability": 4,
+        "maturity": 3,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 5,
+        "security": 4,
+        "incremental_value": 4
+      },
+      "overall_score": 4.11,
+      "strongest_capabilities": [
+        "Python-native KiCad S-expression authoring (kicad-sch-api) with Git-friendly diffs",
+        "AI coding agent & MCP workflows for hierarchical schematic generation"
+      ],
+      "limitations_and_risks": [
+        "Overlaps with EngineerAnything's verified scripts/eda/sch_gen.py; keep as optional upstream code-EDA alternative"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and capabilities.json (eda.code-eda.compile) alongside atopile, tscircuit, and skidl."
+    },
+    {
+      "id": "kikit",
+      "name": "KiKit",
+      "repo": "https://github.com/yaqwsx/KiKit",
+      "category": "eda-manufacturing",
+      "disciplines": ["pcb-electronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 5,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 5,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 5,
+        "incremental_value": 5
+      },
+      "overall_score": 5.0,
+      "strongest_capabilities": [
+        "Deterministic CLI PCB panelization (V-cuts, mouse-bites, fiducials, tooling rails)",
+        "Automated fab package export (JLCPCB, PCBWay, Eurocircuits, OSH Park)"
+      ],
+      "limitations_and_risks": [
+        "Requires KiCad Python API environment matching installed KiCad version"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Added to tools.json and linked into eda.fab.release-pack capability as preferred MIT-licensed panelization/fab automation tool."
+    },
+    {
+      "id": "jlcparts",
+      "name": "jlcparts",
+      "repo": "https://github.com/yaqwsx/jlcparts",
+      "category": "supply-chain-catalog",
+      "disciplines": ["pcb-electronics", "systems-industrial-design"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 4,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 5,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 5,
+        "incremental_value": 4
+      },
+      "overall_score": 4.78,
+      "strongest_capabilities": [
+        "Fast parametric component search over JLCPCB/LCSC SMT assembly catalog (basic vs extended parts, stock, price breaks)"
+      ],
+      "limitations_and_risks": [
+        "Catalog snapshots lag real-time distributor inventory; always re-verify stock date via quote_parts.py"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Added to tools.json and resources.json; feeds read-only supply.bom.quote-audit workflow."
+    },
+    {
+      "id": "interactive-html-bom",
+      "name": "InteractiveHtmlBom",
+      "repo": "https://github.com/openscopeproject/InteractiveHtmlBom",
+      "category": "eda-assembly-docs",
+      "disciplines": ["pcb-electronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 4,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 5,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 5,
+        "incremental_value": 4
+      },
+      "overall_score": 4.78,
+      "strongest_capabilities": [
+        "Generates self-contained interactive visual HTML assembly & soldering guides from .kicad_pcb"
+      ],
+      "limitations_and_risks": [
+        "Documentation/assembly aid only; does not replace BOM pricing or ERC/DRC checks"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and linked into eda.fab.release-pack capability."
+    },
+    {
+      "id": "pcbdraw",
+      "name": "PcbDraw",
+      "repo": "https://github.com/yaqwsx/PcbDraw",
+      "category": "eda-visualization",
+      "disciplines": ["pcb-electronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 4,
+        "engineering_depth": 4,
+        "reliability": 4,
+        "maturity": 5,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 5,
+        "security": 5,
+        "incremental_value": 4
+      },
+      "overall_score": 4.44,
+      "strongest_capabilities": [
+        "Clean 2D vector SVG board renders and pinout diagrams directly from .kicad_pcb for documentation and visual review"
+      ],
+      "limitations_and_risks": [
+        "Requires KiCad Python bindings and SVG component libraries for realistic rendering"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and linked into eda.fab.release-pack capability."
+    },
+    {
+      "id": "inventree",
+      "name": "InvenTree",
+      "repo": "https://github.com/inventree/InvenTree",
+      "category": "plm-bom-inventory",
+      "disciplines": ["systems-industrial-design", "pcb-electronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 4,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 4,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 4,
+        "incremental_value": 4
+      },
+      "overall_score": 4.56,
+      "strongest_capabilities": [
+        "Open-source BOM, inventory, stock, supplier part, and build-order management with REST API & KiCad integration"
+      ],
+      "limitations_and_risks": [
+        "Server-backed web application; overkill for standalone single-part scripts, best as optional PLM backend"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json as optional PLM/inventory system feeding supply.bom.quote-audit."
+    },
+    {
+      "id": "embedded-debugger-mcp",
+      "name": "embedded-debugger-mcp / flashprobe-mcp",
+      "repo": "https://github.com/Adancurusul/embedded-debugger-mcp",
+      "category": "embedded-hil-mcp",
+      "disciplines": ["embedded-firmware"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 4,
+        "engineering_depth": 4,
+        "reliability": 4,
+        "maturity": 3,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 5,
+        "security": 4,
+        "incremental_value": 5
+      },
+      "overall_score": 4.22,
+      "strongest_capabilities": [
+        "MCP wrappers around probe-rs/OpenOCD/espflash for SWD/JTAG register dumps, crash diagnosis, and bounded RTT log capture"
+      ],
+      "limitations_and_risks": [
+        "Direct hardware flashing/resetting must be gated behind explicit human authorization"
+      ],
+      "decision": "mcp-optional",
+      "integration_notes": "Added to tools.json and new assets/mcp/embedded-hil.mcp.json template with strict authorization notes; paired with native gated scripts/adapters/hil_link.py."
+    },
+    {
+      "id": "sigrok",
+      "name": "sigrok / sigrok-cli",
+      "repo": "https://github.com/sigrokproject/sigrok-cli",
+      "category": "hil-logic-analysis",
+      "disciplines": ["embedded-firmware", "pcb-electronics"],
+      "license": "GPL-3.0-or-later",
+      "license_policy": "copyleft-cli-only",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 5,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 4,
+        "security": 5,
+        "incremental_value": 5
+      },
+      "overall_score": 4.78,
+      "strongest_capabilities": [
+        "CLI protocol decoding for I2C, SPI, UART, CAN, SWD, USB from logic analyzers and .sr capture files"
+      ],
+      "limitations_and_risks": [
+        "GPL-3.0: invoke via CLI subprocess only, never link code directly into MIT modules"
+      ],
+      "decision": "cli-adapter",
+      "integration_notes": "Cataloged in tools.json and supported for offline capture verification in scripts/adapters/hil_link.py."
+    },
+    {
+      "id": "scikit-rf",
+      "name": "scikit-rf",
+      "repo": "https://github.com/scikit-rf/scikit-rf",
+      "category": "rf-simulation",
+      "disciplines": ["engineering-simulation", "pcb-electronics"],
+      "license": "BSD-3-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 5,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 5,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 5,
+        "incremental_value": 5
+      },
+      "overall_score": 5.0,
+      "strongest_capabilities": [
+        "Industry-standard Python Touchstone S-parameter analysis, impedance matching, VNA calibration, and RF circuit modeling"
+      ],
+      "limitations_and_risks": [
+        "Network-level RF tool; pair with openEMS for 3D full-wave antenna/field problems"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Added to tools.json and capabilities.json (sim.rf.em-network) closing the RF engineering simulation gap."
+    },
+    {
+      "id": "fenicsx",
+      "name": "FEniCSx (DOLFINx)",
+      "repo": "https://github.com/FEniCS/dolfinx",
+      "category": "multiphysics-fem",
+      "disciplines": ["engineering-simulation"],
+      "license": "LGPL-3.0-or-later / MIT (Basix)",
+      "license_policy": "permissive-or-lgpl",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 5,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 4,
+        "maintenance": 5,
+        "license_compatibility": 4,
+        "security": 5,
+        "incremental_value": 4
+      },
+      "overall_score": 4.67,
+      "strongest_capabilities": [
+        "Modern Python/C++ finite-element PDE solver for nonlinear structural, thermal, and coupled multiphysics"
+      ],
+      "limitations_and_risks": [
+        "Heavy HPC dependency stack (PETSc/MPI); keep native Gmsh+SciPy fea_check.py as fast lightweight default"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Added to tools.json and linked into sim.fea.3d-linear fallback/escalation chain."
+    },
+    {
+      "id": "pinocchio",
+      "name": "Pinocchio",
+      "repo": "https://github.com/stack-of-tasks/pinocchio",
+      "category": "robotics-dynamics",
+      "disciplines": ["robotics-mechatronics", "engineering-simulation"],
+      "license": "BSD-2-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 5,
+        "reliability": 5,
+        "maturity": 5,
+        "interoperability": 5,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 5,
+        "incremental_value": 5
+      },
+      "overall_score": 5.0,
+      "strongest_capabilities": [
+        "Ultra-fast rigid-body forward/inverse kinematics, analytical Jacobians, and inverse dynamics directly from URDF"
+      ],
+      "limitations_and_risks": [
+        "Rigid-body analytical dynamics only; pair with MuJoCo/Genesis for contact-rich physics"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Added to tools.json and rob.kinematics.sim capability."
+    },
+    {
+      "id": "genesis",
+      "name": "Genesis",
+      "repo": "https://github.com/Genesis-Embodied-AI/Genesis",
+      "category": "robotics-physics-sim",
+      "disciplines": ["robotics-mechatronics", "engineering-simulation"],
+      "license": "Apache-2.0",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 5,
+        "engineering_depth": 4,
+        "reliability": 4,
+        "maturity": 3,
+        "interoperability": 4,
+        "maintenance": 5,
+        "license_compatibility": 5,
+        "security": 4,
+        "incremental_value": 4
+      },
+      "overall_score": 4.22,
+      "strongest_capabilities": [
+        "GPU-accelerated universal physics engine supporting rigid bodies, soft bodies, fluids, and URDF/MJCF robotics"
+      ],
+      "limitations_and_risks": [
+        "Rapidly evolving API and GPU requirements; keep MuJoCo and Pinocchio as stable baselines"
+      ],
+      "decision": "upstream-dependency",
+      "integration_notes": "Added to tools.json and rob.kinematics.sim capability."
+    },
+    {
+      "id": "ros-mcp-server",
+      "name": "ros-mcp-server",
+      "repo": "https://github.com/robotmcp/ros-mcp-server",
+      "category": "robotics-mcp",
+      "disciplines": ["robotics-mechatronics", "software-interfaces"],
+      "license": "Apache-2.0",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {
+        "capability": 4,
+        "engineering_depth": 4,
+        "reliability": 3,
+        "maturity": 3,
+        "interoperability": 5,
+        "maintenance": 4,
+        "license_compatibility": 5,
+        "security": 3,
+        "incremental_value": 4
+      },
+      "overall_score": 3.89,
+      "strongest_capabilities": [
+        "Exposes ROS 2 topics, services, and actions to AI agents via MCP"
+      ],
+      "limitations_and_risks": [
+        "Any physical robot actuation via ROS topics/actions MUST require explicit human authorization and hardware E-stop"
+      ],
+      "decision": "mcp-optional",
+      "integration_notes": "Added to tools.json with explicit E-stop/authorization safety limitations."
+    },
+    {
+      "id": "openmdao",
+      "name": "OpenMDAO",
+      "repo": "https://github.com/OpenMDAO/OpenMDAO",
+      "category": "multidisciplinary-optimization",
+      "disciplines": ["engineering-simulation", "systems-industrial-design"],
+      "license": "Apache-2.0",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 4, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 4.89,
+      "strongest_capabilities": ["Gradient-based coupled MDO with analytic/total derivative propagation across disciplines", "Hierarchical component/group graph architecture"],
+      "limitations_and_risks": ["Heavy setup for small discrete-continuous engineering studies; requires derivatives for scaling"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json as escalation backend; built lightweight zero-dep scripts/compose_runtime.py & scripts/mdo_optimizer.py for immediate coupled propagation & Pareto MDO."
+    },
+    {
+      "id": "pymoo",
+      "name": "pymoo",
+      "repo": "https://github.com/anyoptimization/pymoo",
+      "category": "multi-objective-optimization",
+      "disciplines": ["engineering-simulation", "systems-industrial-design"],
+      "license": "Apache-2.0",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 5.0,
+      "strongest_capabilities": ["NSGA-II/NSGA-III/MOEA-D evolutionary multi-objective optimization, constraint handling, and Pareto decision-making"],
+      "limitations_and_risks": ["Evolutionary runs require hundreds-to-thousands of evaluations"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and linked into sim.mdo.optimize / sim.mdo.trade-study alongside our zero-dep LHS + exact Pareto + TOPSIS engine."
+    },
+    {
+      "id": "salib",
+      "name": "SALib",
+      "repo": "https://github.com/SALib/SALib",
+      "category": "sensitivity-analysis",
+      "disciplines": ["engineering-simulation", "systems-industrial-design"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 4},
+      "overall_score": 4.89,
+      "strongest_capabilities": ["Global Sobol, Morris, and FAST variance-based sensitivity indices"],
+      "limitations_and_risks": ["Needs large Saltelli sample matrices for high-dimensional spaces"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json; paired with fast zero-dep normalized OAT elasticity in scripts/mdo_optimizer.py."
+    },
+    {
+      "id": "coolprop",
+      "name": "CoolProp",
+      "repo": "https://github.com/CoolProp/CoolProp",
+      "category": "thermodynamics",
+      "disciplines": ["engineering-simulation"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 4, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 4.89,
+      "strongest_capabilities": ["NIST-grade open-source equations of state for pure fluids, refrigerants, mixtures, and psychrometrics"],
+      "limitations_and_risks": ["Property lookup engine only; needs flow/heat-transfer solvers around it"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and linked as thermophysical property escalation for scripts/domains/thermo_fluids.py."
+    },
+    {
+      "id": "fluids-ht",
+      "name": "CalebBell/fluids & ht",
+      "repo": "https://github.com/CalebBell/fluids",
+      "category": "thermo-fluids",
+      "disciplines": ["engineering-simulation", "mechanical-cad"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 5.0,
+      "strongest_capabilities": ["Comprehensive MIT-licensed pipe friction, fittings, pumps, convection Nusselt, fin, and heat-exchanger correlations"],
+      "limitations_and_risks": ["1D/0D correlations only; escalate to OpenFOAM/SU2 for 3D CFD"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json; implemented zero-dep Darcy-Weisbach/Churchill duct flow & finned heatsink solver in scripts/domains/thermo_fluids.py."
+    },
+    {
+      "id": "cantera",
+      "name": "Cantera",
+      "repo": "https://github.com/Cantera/cantera",
+      "category": "chemical-thermodynamics",
+      "disciplines": ["engineering-simulation"],
+      "license": "BSD-3-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 4, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 3},
+      "overall_score": 4.67,
+      "strongest_capabilities": ["Chemical kinetics, combustion, equilibrium, and reacting-flow reactor networks"],
+      "limitations_and_risks": ["Specialized chemical/propulsion domain; keep as documented reference unless propulsion/combustion active"],
+      "decision": "catalog-reference-only",
+      "integration_notes": "Evaluated for thermodynamics completeness; CoolProp + fluids-ht cover broader hardware thermal needs first."
+    },
+    {
+      "id": "pybamm",
+      "name": "PyBaMM",
+      "repo": "https://github.com/pybamm-team/PyBaMM",
+      "category": "energy-storage",
+      "disciplines": ["engineering-simulation", "pcb-electronics"],
+      "license": "BSD-3-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 4, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 4.89,
+      "strongest_capabilities": ["Physics-based DFN/SPM electrochemical battery discharge, thermal, and SEI degradation simulation"],
+      "limitations_and_risks": ["Heavy CasADi solver stack and calibrated cell parameters needed"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json; built fast zero-dep battery pack & buck converter solver in scripts/domains/power_battery.py with PyBaMM as electrochemical escalation."
+    },
+    {
+      "id": "pandapower",
+      "name": "pandapower",
+      "repo": "https://github.com/e2nIEE/pandapower",
+      "category": "power-systems",
+      "disciplines": ["engineering-simulation", "pcb-electronics"],
+      "license": "BSD-3-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 4},
+      "overall_score": 4.89,
+      "strongest_capabilities": ["AC/DC optimal power flow, short-circuit IEC 60909, and microgrid network modeling"],
+      "limitations_and_risks": ["Grid/distribution scale; board-level DC-DC handled natively in power_battery.py and ngspice"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and linked into power/energy capabilities."
+    },
+    {
+      "id": "optiland",
+      "name": "Optiland",
+      "repo": "https://github.com/optiland/optiland",
+      "category": "optics-design",
+      "disciplines": ["engineering-simulation"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 4, "maturity": 4, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 4.78,
+      "strongest_capabilities": ["Differentiable sequential ray tracing, lens optimization, spot diagrams, and MTF in Python"],
+      "limitations_and_risks": ["Requires full lens prescription glass tables for aberration modeling"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json; built zero-dep paraxial ABCD ray tracer & imaging FOV/Airy-diffraction/DOF solver in scripts/domains/optics_imaging.py."
+    },
+    {
+      "id": "rayoptics",
+      "name": "ray-optics",
+      "repo": "https://github.com/mjhoptics/ray-optics",
+      "category": "optics-design",
+      "disciplines": ["engineering-simulation"],
+      "license": "BSD-3-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 4, "engineering_depth": 5, "reliability": 4, "maturity": 4, "interoperability": 4, "maintenance": 4, "license_compatibility": 5, "security": 5, "incremental_value": 4},
+      "overall_score": 4.33,
+      "strongest_capabilities": ["Geometrical and paraxial lens layout, CODE V/Zemax import, and aberration analysis"],
+      "limitations_and_risks": ["Overlaps with Optiland; retain both with Optiland ranked ahead for differentiable optimization"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json alongside Optiland under opt.ray.abcd-trace."
+    },
+    {
+      "id": "yosys",
+      "name": "Yosys",
+      "repo": "https://github.com/YosysHQ/yosys",
+      "category": "rtl-synthesis",
+      "disciplines": ["embedded-firmware", "pcb-electronics"],
+      "license": "ISC",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 5.0,
+      "strongest_capabilities": ["Industry-standard open-source Verilog/RTL synthesis, formal equivalence, and FPGA/ASIC netlist generation"],
+      "limitations_and_risks": ["Binary install needed; complemented by zero-dep pre-synthesis linter scripts/domains/hdl_audit.py"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and paired with native scripts/domains/hdl_audit.py under hdl.rtl.static-audit."
+    },
+    {
+      "id": "verilator",
+      "name": "Verilator",
+      "repo": "https://github.com/verilator/verilator",
+      "category": "rtl-verification",
+      "disciplines": ["embedded-firmware", "engineering-simulation"],
+      "license": "LGPL-3.0-only OR Artistic-2.0",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 5.0,
+      "strongest_capabilities": ["Fast cycle-accurate Verilog/SystemVerilog linting and compiled C++ simulation"],
+      "limitations_and_risks": ["Requires native binary; scripts/domains/hdl_audit.py runs zero-dep pre-lint and wraps verilator --lint-only when installed"],
+      "decision": "cli-adapter",
+      "integration_notes": "Integrated optional --verilator flag directly into scripts/domains/hdl_audit.py and cataloged in tools.json."
+    },
+    {
+      "id": "cocotb",
+      "name": "cocotb",
+      "repo": "https://github.com/cocotb/cocotb",
+      "category": "rtl-verification",
+      "disciplines": ["embedded-firmware", "engineering-simulation"],
+      "license": "BSD-3-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 4},
+      "overall_score": 4.89,
+      "strongest_capabilities": ["Python coroutine-based RTL verification testbenches integrated with pytest and Verilator"],
+      "limitations_and_risks": ["Requires external RTL simulator"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json under hdl.rtl.static-audit escalation."
+    },
+    {
+      "id": "openlane",
+      "name": "OpenLane 2 / OpenROAD",
+      "repo": "https://github.com/efabless/openlane2",
+      "category": "asic-physical-design",
+      "disciplines": ["pcb-electronics", "engineering-simulation"],
+      "license": "Apache-2.0",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 4, "maturity": 4, "interoperability": 4, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 4},
+      "overall_score": 4.56,
+      "strongest_capabilities": ["Automated open-source RTL-to-GDSII ASIC physical design, STA, DRC, and LVS signoff"],
+      "limitations_and_risks": ["Heavy Nix/Docker PDK toolchain"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json for silicon/ASIC escalation."
+    },
+    {
+      "id": "open3d",
+      "name": "Open3D",
+      "repo": "https://github.com/isl-org/Open3D",
+      "category": "3d-metrology",
+      "disciplines": ["mechanical-cad", "robotics-mechatronics"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 5},
+      "overall_score": 5.0,
+      "strongest_capabilities": ["ICP point-cloud registration, scan-to-CAD deviation inspection, and surface reconstruction"],
+      "limitations_and_risks": ["Large binary wheel; paired with zero-dep scripts/domains/metrology_qa.py (SPC, ISO 286 fits, GD&T flatness)"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and linked under met.gdt.flatness."
+    },
+    {
+      "id": "python-control",
+      "name": "python-control",
+      "repo": "https://github.com/python-control/python-control",
+      "category": "control-theory",
+      "disciplines": ["engineering-simulation", "robotics-mechatronics"],
+      "license": "BSD-3-Clause",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 5, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 4},
+      "overall_score": 4.89,
+      "strongest_capabilities": ["Bode/Nyquist stability margins, root locus, state-space LQR/Kalman design"],
+      "limitations_and_risks": ["Linear/LTI focus; complements nonlinear saturated PID in checks.py control-sim"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json and linked under sim.mdo.optimize / control workflows."
+    },
+    {
+      "id": "pymatgen",
+      "name": "Pymatgen",
+      "repo": "https://github.com/materialsproject/pymatgen",
+      "category": "materials-science",
+      "disciplines": ["engineering-simulation", "mechanical-cad"],
+      "license": "MIT",
+      "license_policy": "permissive",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 4, "maintenance": 5, "license_compatibility": 5, "security": 5, "incremental_value": 4},
+      "overall_score": 4.78,
+      "strongest_capabilities": ["Crystallographic phase stability, elastic tensors, and Materials Project API integration"],
+      "limitations_and_risks": ["Atomistic properties must not substitute for certified engineering alloy datasheets (MatWeb/MMPDS)"],
+      "decision": "upstream-dependency",
+      "integration_notes": "Cataloged in tools.json with explicit datasheet verification guidance."
+    },
+    {
+      "id": "casadi",
+      "name": "CasADi",
+      "repo": "https://github.com/casadi/casadi",
+      "category": "optimal-control",
+      "disciplines": ["robotics-mechatronics", "engineering-simulation"],
+      "license": "LGPL-3.0-or-later",
+      "license_policy": "permissive-or-lgpl",
+      "evaluated_on": "2026-12-04",
+      "scores": {"capability": 5, "engineering_depth": 5, "reliability": 5, "maturity": 5, "interoperability": 4, "maintenance": 5, "license_compatibility": 4, "security": 5, "incremental_value": 4},
+      "overall_score": 4.67,
+      "strongest_capabilities": ["Symbolic automatic differentiation, IPOPT nonlinear MPC, and C-code generation"],
+      "limitations_and_risks": ["Heavy C++ bindings; evaluate as optional escalation behind python-control and mdo_optimizer.py"],
+      "decision": "catalog-reference-only",
+      "integration_notes": "Documented as high-performance optimal-control escalation alongside OpenMDAO and pymoo."
+    }
+  ]
+}

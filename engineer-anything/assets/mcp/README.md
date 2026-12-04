@@ -9,6 +9,8 @@ Model Context Protocol (MCP) servers are **optional** accelerators for **Enginee
 | [`mechanical-cad.mcp.json`](mechanical-cad.mcp.json) | Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`), Gemini CLI / Antigravity (`settings.json`) | `build123d-mcp`, `agentcad`, `freecad-mcp`, `blender-mcp` |
 | [`cgi-3d-vfx.mcp.json`](cgi-3d-vfx.mcp.json) | Claude Code, Cursor, Gemini CLI / Antigravity | `blender-mcp`, `build123d-mcp` |
 | [`electronics-pcb.mcp.json`](electronics-pcb.mcp.json) | Claude Code, Cursor, Gemini CLI / Antigravity | `kicad-mcp-pro`, `kicad-mcp-server`, `konnect` |
+| [`code-eda.mcp.json`](code-eda.mcp.json) | Claude Code, Cursor, Gemini CLI / Antigravity | `circuit-synth`, `kicad-mcp-pro`, `build123d-mcp` |
+| [`embedded-hil.mcp.json`](embedded-hil.mcp.json) | Claude Code, Cursor, Gemini CLI / Antigravity | `embedded-debugger-mcp`, `flashprobe-mcp` (authorization-gated for hardware flashing) |
 | [`claude-cursor-gemini.mcp.json`](claude-cursor-gemini.mcp.json) | Compact hybrid hardware starter | `build123d-mcp`, `kicad-mcp-pro` |
 | [`full-stack-engineering.mcp.json`](full-stack-engineering.mcp.json) | Full interdisciplinary product engineering (CAD + 3D/CGI + PCB + Web UI) | `build123d-mcp`, `blender-mcp`, `kicad-mcp-pro`, `playwright` |
 | [`codex.config.toml`](codex.config.toml) | OpenAI Codex (`~/.codex/config.toml` or `.codex/config.toml`) | `build123d_mcp`, `agentcad`, `blender_mcp`, `kicad_mcp_pro` |
