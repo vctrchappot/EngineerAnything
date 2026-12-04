@@ -64,7 +64,7 @@ jobs:
 
       - name: Install CAD stack
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libglu1-mesa libxcursor1 libxinerama1 libxft2
           python3 -m pip install -r engineer-anything/requirements-cad.txt
 
       - name: Run all 15 benchmarks with reproducibility checks

@@ -1845,6 +1845,8 @@ def bench_fdm_lid_display_mount(out_root, cad_py, cad_versions, skip_repro):
     # (c) FEM under the defined load cases (WP2)
     proc = run_cmd([cad_py, str(SCRIPTS_DIR / "fea.py"), str(mono / "mount.step"), "--loads", str(src / "loads.json"),
                     "--output", str(reports / "fea.json")], check=False)
+    if not (reports / "fea.json").is_file():
+        raise RuntimeError(f"fea.py wrote no report (exit {proc.returncode}): {proc.stderr[-1500:]}")
     fea = json.loads((reports / "fea.json").read_text(encoding="utf-8"))
     min_sf = min(c["safety_factor"] for c in fea["load_cases"])
     if proc.returncode != 0 or not fea["pass"] or min_sf < 3.0:
