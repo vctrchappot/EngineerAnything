@@ -66,6 +66,9 @@ count check then reports the mismatch. Explicit scene `items` need `position`/`p
 | Materials | plastic roughness 0.42–0.45; steel metallic 0.28; brass metallic 0.32 |
 | Colours | one clearly distinguishable colour per group (palette avoids steel grey and brass); nuts brass, screws steel |
 
+Without a style brief, follow the presentation notes in [design language](design-language.md): neutral parts
+(`aluminium-blasted`, `powder-coat`, `plastic-matte`) and the accent colour on one group only.
+
 Saturated light colours (signal orange, yellow) can clip in the red channel under the key light with the
 `Standard` transform. When the draft reports `overexposed`, lower `look.exposure` (e.g. −0.65) or darken
 the colour; do not switch the view transform.

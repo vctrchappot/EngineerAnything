@@ -35,5 +35,6 @@ Details and the full evidence chain: `engineer-anything/references/fdm-design-ru
 - Walls = n × line width, heights snapped to layers, 45° chamfers instead of flat overhangs, teardrop horizontal holes, bridges ≤ profile limit.
 - Starting from a reference STL: `mesh_features.py analyse`, rebuild parametrically, prove required holes with `mesh_features.py preserve`.
 - Too big for the printer: `split.py` (no floating half-laps). Ask before guessing a "flush" installation depth.
+- No style given: one radius family, intentional seams, uniform visible screws (`engineer-anything/references/design-language.md`). Never at the cost of function.
 
 **Gates:** finish with the master gates `engineer.py validate PROJECT` and `engineer.py manifest` (see `engineer-anything`, section 5).

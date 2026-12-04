@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "circuit-synth": {
+      "command": "uvx",
+      "args": [
+        "circuit-synth-mcp"
+      ]
+    },
+    "kicad-mcp-pro": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "kicad-mcp-pro"
+      ]
+    },
+    "build123d-mcp": {
+      "command": "uvx",
+      "args": [
+        "build123d-mcp"
+      ]
+    }
+  }
+}

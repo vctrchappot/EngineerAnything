@@ -23,17 +23,26 @@ def _docker_mode():
     if not docker:
         return "none"
     for img, mode in (("engineer-anything-studio:debian13", "studio"), ("hardware-engineering-bench:debian13", "bench")):
-        p = subprocess.run([docker, "image", "inspect", img], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if p.returncode == 0:
-            return mode
+        try:
+            p = subprocess.run([docker, "image", "inspect", img], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            if p.returncode == 0:
+                return mode
+        except (OSError, subprocess.TimeoutExpired):
+            return "none"
     return "none"
 
 
 def _has_firmware_image():
     docker = shutil.which("docker")
-    return bool(docker) and subprocess.run(
-        [docker, "image", "inspect", "engineer-anything-firmware:debian13"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    if not docker:
+        return False
+    try:
+        return subprocess.run(
+            [docker, "image", "inspect", "engineer-anything-firmware:debian13"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+        ).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 class BenchmarkIntegrationTests(unittest.TestCase):

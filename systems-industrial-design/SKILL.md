@@ -17,6 +17,7 @@ Ensure complex multi-disciplinary projects remain coherent, safe, usable, afford
 3. **Industrial design, ergonomics & CMF.**
    - Align proportions, grip geometry, reach envelopes, button/port access, visual hierarchy, and serviceability (tool-free or standard-fastener disassembly) to human factors.
    - Specify Color, Material, and Finish (CMF) compatible with the actual manufacturing process (print layer direction, draft angles, surface texture, UV/chemical resistance, cleanability).
+   - Without a style brief, lean on the light house style in `engineer-anything/references/design-language.md` (one calm volume, honest details, one accent colour); the user's direction and function always win.
 4. **Safety, FMEA & regulatory readiness.**
    - Conduct a concise Failure Modes and Effects Analysis (FMEA) for high-severity hazards: electrical shock/fire, lithium battery thermal runaway, mechanical pinch/fracture, sharp edges, thermal burns, chemical/resin exposure, and wireless/EMC interference.
    - Identify applicable regulatory frameworks early (e.g., CE/RED/LVD/EMC, FCC Part 15, UL/IEC 62368-1, RoHS/REACH, Machinery Regulation) and clearly distinguish self-checks from accredited lab certification required before commercial sale.

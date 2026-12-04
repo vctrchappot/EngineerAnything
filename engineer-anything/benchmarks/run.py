@@ -117,14 +117,17 @@ def check_docker_image(image):
     if not docker:
         return False, {}
     chosen = image
-    insp = subprocess.run([docker, "image", "inspect", chosen], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if insp.returncode != 0 and chosen == DEFAULT_IMAGE:
-        insp2 = subprocess.run([docker, "image", "inspect", FALLBACK_IMAGE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if insp2.returncode == 0:
-            chosen = FALLBACK_IMAGE
-        else:
+    try:
+        insp = subprocess.run([docker, "image", "inspect", chosen], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        if insp.returncode != 0 and chosen == DEFAULT_IMAGE:
+            insp2 = subprocess.run([docker, "image", "inspect", FALLBACK_IMAGE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            if insp2.returncode == 0:
+                chosen = FALLBACK_IMAGE
+            else:
+                return False, {}
+        elif insp.returncode != 0:
             return False, {}
-    elif insp.returncode != 0:
+    except (OSError, subprocess.TimeoutExpired):
         return False, {}
     out = run_cmd([
         docker, "run", "--rm", "--network", "none", chosen, "sh", "-ec",
@@ -1842,6 +1845,8 @@ def bench_fdm_lid_display_mount(out_root, cad_py, cad_versions, skip_repro):
     # (c) FEM under the defined load cases (WP2)
     proc = run_cmd([cad_py, str(SCRIPTS_DIR / "fea.py"), str(mono / "mount.step"), "--loads", str(src / "loads.json"),
                     "--output", str(reports / "fea.json")], check=False)
+    if not (reports / "fea.json").is_file():
+        raise RuntimeError(f"fea.py wrote no report (exit {proc.returncode}): {proc.stderr[-1500:]}")
     fea = json.loads((reports / "fea.json").read_text(encoding="utf-8"))
     min_sf = min(c["safety_factor"] for c in fea["load_cases"])
     if proc.returncode != 0 or not fea["pass"] or min_sf < 3.0:

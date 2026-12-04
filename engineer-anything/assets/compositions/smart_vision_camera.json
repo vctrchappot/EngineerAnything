@@ -1,0 +1,82 @@
+{
+  "schema": "product-composition-v1",
+  "id": "smart-vision-camera",
+  "name": "Industrial Machine-Vision Inspection Camera Head",
+  "description": "Coupled optical, mechanical metrology (ISO 286 lens barrel fit), thermal heatsink, and production SPC composition.",
+  "disciplines": [
+    "mechanical-cad",
+    "engineering-simulation",
+    "systems-industrial-design"
+  ],
+  "parameters": {
+    "optics.focal_length_mm": {"value": 16.0, "units": "mm", "discipline": "engineering-simulation"},
+    "optics.f_number": {"value": 4.0, "units": "f/#", "discipline": "engineering-simulation"},
+    "optics.working_distance_mm": {"value": 250.0, "units": "mm", "discipline": "engineering-simulation"},
+    "barrel.nominal_mm": {"value": 25.0, "units": "mm", "discipline": "mechanical-cad"},
+    "sensor.power_w": {"value": 4.5, "units": "W", "discipline": "engineering-simulation"},
+    "heatsink.fin_count": {"value": 10, "units": "count", "discipline": "engineering-simulation"},
+    "heatsink.fin_height_mm": {"value": 24.0, "units": "mm", "discipline": "engineering-simulation"}
+  },
+  "couplings": [],
+  "stages": [
+    {
+      "id": "imaging_budget",
+      "capability_id": "opt.imaging.budget",
+      "discipline": "engineering-simulation",
+      "depends_on_params": ["optics.focal_length_mm", "optics.f_number", "optics.working_distance_mm"],
+      "depends_on_stages": [],
+      "artifacts": ["reports/optics-imaging.json"],
+      "evaluator": "imaging",
+      "spec": {
+        "focal_length_mm": "$optics.focal_length_mm",
+        "f_number": "$optics.f_number",
+        "working_distance_mm": "$optics.working_distance_mm",
+        "sensor_width_mm": 7.07,
+        "sensor_height_mm": 5.30,
+        "resolution_x_px": 2048,
+        "resolution_y_px": 1536,
+        "wavelength_nm": 550.0,
+        "max_mm_per_px": 0.06,
+        "min_fov_width_mm": 90.0,
+        "min_dof_mm": 8.0
+      }
+    },
+    {
+      "id": "lens_barrel_fit",
+      "capability_id": "met.iso286.fit",
+      "discipline": "mechanical-cad",
+      "depends_on_params": ["barrel.nominal_mm"],
+      "depends_on_stages": [],
+      "artifacts": ["drawings/lens-barrel-iso.svg", "reports/iso286-fit.json"],
+      "evaluator": "iso286",
+      "spec": {
+        "nominal_mm": "$barrel.nominal_mm",
+        "hole": "H7",
+        "shaft": "g6",
+        "expected_fit_type": "clearance"
+      }
+    },
+    {
+      "id": "camera_thermal",
+      "capability_id": "sim.thermo.heatsink",
+      "discipline": "engineering-simulation",
+      "depends_on_params": ["sensor.power_w", "heatsink.fin_count", "heatsink.fin_height_mm"],
+      "depends_on_stages": [],
+      "artifacts": ["cad/camera-body.step", "reports/camera-thermal.json"],
+      "evaluator": "heatsink",
+      "spec": {
+        "power_w": "$sensor.power_w",
+        "ambient_c": 30.0,
+        "t_j_max_c": 85.0,
+        "min_margin_c": 15.0,
+        "base_width_mm": 65.0,
+        "base_length_mm": 65.0,
+        "base_thickness_mm": 3.5,
+        "fin_height_mm": "$heatsink.fin_height_mm",
+        "fin_thickness_mm": 1.5,
+        "fin_count": "$heatsink.fin_count",
+        "air_velocity_m_s": 0.0
+      }
+    }
+  ]
+}

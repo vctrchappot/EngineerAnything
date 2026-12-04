@@ -1,0 +1,164 @@
+{
+  "schema": "product-composition-v1",
+  "id": "electric-actuator-drive",
+  "name": "Battery-Powered Smart Electric Actuator Drive",
+  "description": "Coupled 6-discipline composition linking battery pack, synchronous buck power stage, aluminum heatsink, structural mounting beam, PID servo loop, and tolerance stackup.",
+  "disciplines": [
+    "mechanical-cad",
+    "pcb-electronics",
+    "engineering-simulation",
+    "robotics-mechatronics",
+    "systems-industrial-design"
+  ],
+  "parameters": {
+    "battery.series_cells": {"value": 4, "units": "count", "discipline": "pcb-electronics"},
+    "battery.parallel_cells": {"value": 2, "units": "count", "discipline": "pcb-electronics"},
+    "battery.cell_capacity_ah": {"value": 3.0, "units": "Ah", "discipline": "pcb-electronics"},
+    "motor.continuous_power_w": {"value": 36.0, "units": "W", "discipline": "robotics-mechatronics"},
+    "motor.peak_power_w": {"value": 96.0, "units": "W", "discipline": "robotics-mechatronics"},
+    "motor.rail_v": {"value": 12.0, "units": "V", "discipline": "pcb-electronics"},
+    "buck.inductance_uh": {"value": 22.0, "units": "uH", "discipline": "pcb-electronics"},
+    "buck.inductor_isat_a": {"value": 10.0, "units": "A", "discipline": "pcb-electronics"},
+    "buck.fsw_khz": {"value": 300.0, "units": "kHz", "discipline": "pcb-electronics"},
+    "heatsink.fin_count": {"value": 10, "units": "count", "discipline": "engineering-simulation"},
+    "heatsink.fin_height_mm": {"value": 18.0, "units": "mm", "discipline": "engineering-simulation"},
+    "heatsink.air_velocity_m_s": {"value": 1.2, "units": "m/s", "discipline": "engineering-simulation"},
+    "mount.beam_width_mm": {"value": 24.0, "units": "mm", "discipline": "mechanical-cad"},
+    "mount.beam_thickness_mm": {"value": 7.0, "units": "mm", "discipline": "mechanical-cad"},
+    "mount.load_n": {"value": 120.0, "units": "N", "discipline": "mechanical-cad"},
+    "pcb.enclosure_gap_nominal_mm": {"value": 34.0, "units": "mm", "discipline": "mechanical-cad"}
+  },
+  "couplings": [
+    {
+      "target_param": "battery.nominal_v",
+      "source_params": ["battery.series_cells"],
+      "formula": "battery.series_cells * 3.6",
+      "affected_disciplines": ["pcb-electronics"],
+      "affected_artifacts": ["power/buck-spec.json", "requirements/interfaces.json"]
+    },
+    {
+      "target_param": "motor.continuous_current_a",
+      "source_params": ["motor.continuous_power_w", "motor.rail_v"],
+      "formula": "motor.continuous_power_w / motor.rail_v",
+      "affected_disciplines": ["pcb-electronics", "engineering-simulation"],
+      "affected_artifacts": ["pcb/power-traces.kicad_pcb", "power/buck-spec.json"]
+    },
+    {
+      "target_param": "thermal.stage_loss_w",
+      "source_params": ["motor.continuous_power_w"],
+      "formula": "motor.continuous_power_w * 0.12 + 1.5",
+      "affected_disciplines": ["engineering-simulation", "mechanical-cad"],
+      "affected_artifacts": ["cad/heatsink.step", "reports/thermal.json"]
+    }
+  ],
+  "stages": [
+    {
+      "id": "battery_sizing",
+      "capability_id": "pwr.battery.sizing",
+      "discipline": "pcb-electronics",
+      "depends_on_params": ["battery.series_cells", "battery.parallel_cells", "battery.cell_capacity_ah", "motor.continuous_power_w", "motor.peak_power_w"],
+      "depends_on_stages": [],
+      "artifacts": ["reports/battery-sizing.json", "bom.csv"],
+      "evaluator": "battery-pack",
+      "spec": {
+        "series_cells": "$battery.series_cells",
+        "parallel_cells": "$battery.parallel_cells",
+        "cell_capacity_ah": "$battery.cell_capacity_ah",
+        "cell_internal_resistance_mohm": 22.0,
+        "cell_max_continuous_c": 2.5,
+        "cell_max_peak_c": 5.0,
+        "continuous_load_w": "$motor.continuous_power_w",
+        "peak_load_w": "$motor.peak_power_w",
+        "system_min_v": 11.2,
+        "min_runtime_h": 1.5,
+        "max_pack_mass_kg": 0.65
+      }
+    },
+    {
+      "id": "buck_stage",
+      "capability_id": "pwr.dcdc.buck-sizing",
+      "discipline": "pcb-electronics",
+      "depends_on_params": ["battery.nominal_v", "motor.rail_v", "motor.continuous_current_a", "buck.inductance_uh", "buck.inductor_isat_a", "buck.fsw_khz"],
+      "depends_on_stages": ["battery_sizing"],
+      "artifacts": ["reports/buck-stage.json", "pcb/power-stage.kicad_sch"],
+      "evaluator": "buck-converter",
+      "spec": {
+        "vin_v": "$battery.nominal_v",
+        "vout_v": "$motor.rail_v",
+        "iout_a": "$motor.continuous_current_a",
+        "fsw_khz": "$buck.fsw_khz",
+        "inductance_uh": "$buck.inductance_uh",
+        "inductor_isat_a": "$buck.inductor_isat_a",
+        "inductor_dcr_mohm": 18.0,
+        "cout_uf": 100.0,
+        "cout_esr_mohm": 8.0,
+        "rds_on_hs_mohm": 14.0,
+        "rds_on_ls_mohm": 12.0,
+        "min_efficiency_pct": 90.0,
+        "max_vout_ripple_mv": 40.0
+      }
+    },
+    {
+      "id": "heatsink_thermal",
+      "capability_id": "sim.thermo.heatsink",
+      "discipline": "engineering-simulation",
+      "depends_on_params": ["thermal.stage_loss_w", "heatsink.fin_count", "heatsink.fin_height_mm", "heatsink.air_velocity_m_s"],
+      "depends_on_stages": ["buck_stage"],
+      "artifacts": ["cad/heatsink.step", "reports/heatsink-thermal.json"],
+      "evaluator": "heatsink",
+      "spec": {
+        "power_w": "$thermal.stage_loss_w",
+        "ambient_c": 35.0,
+        "t_j_max_c": 115.0,
+        "min_margin_c": 20.0,
+        "base_width_mm": 50.0,
+        "base_length_mm": 50.0,
+        "base_thickness_mm": 4.0,
+        "fin_height_mm": "$heatsink.fin_height_mm",
+        "fin_thickness_mm": 1.5,
+        "fin_count": "$heatsink.fin_count",
+        "air_velocity_m_s": "$heatsink.air_velocity_m_s",
+        "max_mass_g": 120.0
+      }
+    },
+    {
+      "id": "mount_structural",
+      "capability_id": "sim.structural.beam",
+      "discipline": "mechanical-cad",
+      "depends_on_params": ["mount.beam_width_mm", "mount.beam_thickness_mm", "mount.load_n"],
+      "depends_on_stages": [],
+      "artifacts": ["cad/actuator-bracket.step", "reports/beam-stress.json"],
+      "evaluator": "structural-beam",
+      "spec": {
+        "name": "actuator_cantilever_mount",
+        "support_type": "cantilever_end_load",
+        "length_mm": 80.0,
+        "width_mm": "$mount.beam_width_mm",
+        "thickness_mm": "$mount.beam_thickness_mm",
+        "load_n": "$mount.load_n",
+        "modulus_gpa": 69.0,
+        "yield_mpa": 276.0,
+        "min_safety_factor": 2.5,
+        "max_deflection_mm": 0.5
+      }
+    },
+    {
+      "id": "enclosure_tolerance",
+      "capability_id": "cad.tolerance.stackup",
+      "discipline": "mechanical-cad",
+      "depends_on_params": ["pcb.enclosure_gap_nominal_mm"],
+      "depends_on_stages": [],
+      "artifacts": ["reports/enclosure-stackup.json"],
+      "evaluator": "tolerance",
+      "spec": {
+        "name": "pcb_cavity_clearance",
+        "units": "mm",
+        "min_clearance": 0.4,
+        "contributors": [
+          {"name": "Cavity", "sign": 1, "nominal": "$pcb.enclosure_gap_nominal_mm", "plus": 0.25, "minus": 0.25},
+          {"name": "PCB", "sign": -1, "nominal": 32.0, "plus": 0.15, "minus": 0.15}
+        ]
+      }
+    }
+  ]
+}
