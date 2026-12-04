@@ -19,6 +19,10 @@ everything merged through PR #15 (WP1–WP10, `fdm-lid-display-mount` benchmark,
 - **Multidisciplinary Design Optimization & Sensitivity (`scripts/mdo_optimizer.py`):**
   - Seeded Latin Hypercube DoE, constraint filtering with honest infeasibility reporting, exact non-dominated Pareto front extraction, TOPSIS compromise ranking, local pattern refinement, normalized OAT sensitivity elasticities, and weighted TOPSIS trade studies.
 - **Unified CLI Integration (`engineer.py`):** Added `compose` and `optimize` subcommands.
+- **Light default design language** (`references/design-language.md`): one calm volume, one radius family,
+  intentional seams, uniform visible fasteners, functional texture, one accent colour, sparse technical labels,
+  translated into FDM/CNC limits. Applies only without a style brief; linked from `systems-industrial-design`,
+  `parametric-cad` and the product-rendering look. New render materials `aluminium-blasted` and `powder-coat`.
 - **Deep Ecosystem Intelligence & Independent Held-Out Benchmarks:**
   - Expanded `ecosystem_evaluations.json` (21 → **39** projects), `tools.json` (97 → **113** tools), and `capabilities.json` (45 → **58** capabilities, 38 verified-stdlib, 96.55% effective host coverage).
   - Added `scripts/eval_v5_independent.py` (20 unseen held-out prompts: 100% recall / 90.62% precision / 95.08% F1 / 100% capability recall / 68.59% token savings; 3-way MDO benchmarks cutting bracket mass 49.1%, heatsink mass 51.3% & ΔP 74.8%, battery/buck mass & cost 55.6% while lifting efficiency +1.10%; 12/12 composition/domain defect checks; honest infeasible-problem experiment).

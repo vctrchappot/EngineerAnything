@@ -69,6 +69,8 @@ MATERIALS = {
     "black-oxide": {"rgb": (52, 54, 58), "roughness": 0.34, "metallic": 1.0},
     "brass": {"rgb": (214, 170, 88), "roughness": 0.32, "metallic": 1.0},
     "aluminium": {"rgb": (196, 199, 204), "roughness": 0.35, "metallic": 1.0},
+    "aluminium-blasted": {"rgb": (188, 191, 196), "roughness": 0.52, "metallic": 1.0},   # bead-blasted / anodised
+    "powder-coat": {"rgb": None, "roughness": 0.6, "metallic": 0.0},                     # matte coated sheet metal
     "rubber": {"rgb": (40, 41, 44), "roughness": 0.8, "metallic": 0.0},
     "pcb": {"rgb": (24, 82, 168), "roughness": 0.35, "metallic": 0.0, "coat": 0.3},
     "glass": {"rgb": (8, 9, 12), "roughness": 0.06, "metallic": 0.0, "coat": 0.6},
@@ -77,6 +79,7 @@ MATERIALS = {
     "original": {},   # keep the materials of a glTF/OBJ file
 }
 MATERIALS["aluminum"] = MATERIALS["aluminium"]
+MATERIALS["aluminum-blasted"] = MATERIALS["aluminium-blasted"]
 # One clearly distinguishable colour per group (sRGB). Kept away from steel grey and brass on purpose.
 GROUP_PALETTE = [
     (232, 112, 32),   # signal orange
