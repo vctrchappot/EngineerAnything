@@ -130,6 +130,18 @@ class CompositionAndMdoTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compose_runtime.safe_eval_expr("__import__('os').system('id')", {})
 
+    def test_change_elsewhere_does_not_hide_a_failing_stage(self):
+        comp = json.loads((COMP_DIR / "electric_actuator_drive.json").read_text(encoding="utf-8"))
+        comp["parameters"]["mount.load_n"]["value"] = 2000.0  # overloads the mount only
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "broken_mount.json"
+            path.write_text(json.dumps(comp), encoding="utf-8")
+            res = compose_runtime.run_composition(path, overrides={"pcb.enclosure_gap_nominal_mm": 34.0})
+        self.assertFalse(res["pass"])
+        self.assertFalse(res["metrics"]["stage_results"]["mount_structural"]["pass"])
+        self.assertEqual(res["metrics"]["stages_executed"], res["metrics"]["stages_total"])
+        self.assertEqual(res["metrics"]["impact"]["affected_stages"], ["enclosure_tolerance"])
+
     def test_engineer_cli_compose_and_optimize_trade_study(self):
         p1 = subprocess.run(
             [sys.executable, str(SCRIPTS_DIR / "engineer.py"), "compose", str(COMP_DIR / "smart_vision_camera.json")],

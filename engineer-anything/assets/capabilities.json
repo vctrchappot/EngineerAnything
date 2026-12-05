@@ -1118,11 +1118,11 @@
     },
     {
       "id": "sys.compose.propagate",
-      "name": "Cross-Disciplinary Composition, Constraint Propagation & Selective Revalidation",
+      "name": "Cross-Disciplinary Composition, Constraint Propagation & Change Impact",
       "discipline": "systems-industrial-design",
       "secondary_disciplines": ["mechanical-cad", "pcb-electronics", "engineering-simulation", "robotics-mechatronics", "embedded-firmware"],
       "kind": "native-module",
-      "summary": "Compose multi-discipline product workflows, propagate parameter changes safely across coupled disciplines, identify affected artifacts, and selectively revalidate only impacted stages.",
+      "summary": "Compose multi-discipline product workflows, propagate parameter changes safely across coupled disciplines, report affected artifacts and stages, and validate all stages.",
       "entrypoint": "python3 engineer-anything/scripts/compose_runtime.py",
       "tool_ids": ["openmdao"],
       "input_contract": {"formats": ["json"], "required": ["composition.json"]},
@@ -1133,7 +1133,7 @@
       "trust_tier": "verified-stdlib",
       "side_effect_level": "read-only",
       "requires_authorization": false,
-      "provenance": {"origin": "native", "license": "MIT", "attribution": "EngineerAnything v5 (AST-safe cross-discipline dependency graph & selective revalidation)", "last_verified": "2026-12-04"},
+      "provenance": {"origin": "native", "license": "MIT", "attribution": "EngineerAnything v5 (AST-safe cross-discipline dependency graph & change impact)", "last_verified": "2026-12-04"},
       "load_refs": ["engineer-anything/references/systems-engineering.md"]
     },
     {

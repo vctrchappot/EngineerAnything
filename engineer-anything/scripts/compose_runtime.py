@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Cross-Disciplinary Capability Composition, Constraint Propagation & Selective Revalidation Engine.
+"""Cross-Disciplinary Capability Composition, Constraint Propagation & Change-Impact Engine.
 
 Allows EngineerAnything to compose multi-discipline product workflows, propagate parameter changes
 across mechanical, electrical, power, thermal, optical, metrology, firmware, and cost domains,
-identify affected artifacts, and selectively revalidate only impacted verification stages.
+and report affected artifacts and stages. Every run evaluates all stages: no earlier results are stored,
+so a stage outside the impact cone cannot be assumed to pass.
 
 Uses a strict AST-whitelisted expression evaluator (never raw eval()).
 Outputs standardized adapter-result-v1 JSON.
@@ -183,7 +184,6 @@ def propagate_and_impact(comp, overrides=None, changed_params=None):
     stages = comp.get("stages", [])
     if not seed_changed:
         affected_stage_ids = [s["id"] for s in stages]
-        skipped_stage_ids = []
         for s in stages:
             affected_disciplines.add(s["discipline"])
             affected_artifacts.update(s.get("artifacts", []))
@@ -202,7 +202,6 @@ def propagate_and_impact(comp, overrides=None, changed_params=None):
                     affected_set.add(s["id"])
                     changed = True
         affected_stage_ids = [s["id"] for s in stages if s["id"] in affected_set]
-        skipped_stage_ids = [s["id"] for s in stages if s["id"] not in affected_set]
         for s in stages:
             if s["id"] in affected_set:
                 affected_disciplines.add(s["discipline"])
@@ -216,13 +215,11 @@ def propagate_and_impact(comp, overrides=None, changed_params=None):
         "affected_disciplines": sorted(affected_disciplines),
         "affected_artifacts": sorted(affected_artifacts),
         "affected_stages": affected_stage_ids,
-        "skipped_stages": skipped_stage_ids,
-        "selective_savings_pct": round((len(skipped_stage_ids) / max(len(stages), 1)) * 100.0, 2),
     }
 
 
 def run_composition(comp_path, overrides=None, changed_params=None, dry_run=False):
-    """Execute a full or selectively revalidated cross-disciplinary product composition."""
+    """Validate all stages of a composition; ``dry_run`` reports the change impact without running them."""
     comp_path = Path(comp_path)
     comp = json.loads(comp_path.read_text(encoding="utf-8"))
     impact = propagate_and_impact(comp, overrides=overrides, changed_params=changed_params)
@@ -231,10 +228,7 @@ def run_composition(comp_path, overrides=None, changed_params=None, dry_run=Fals
     stage_results = {}
     findings = []
     if not dry_run:
-        affected = set(impact["affected_stages"])
         for stage in comp.get("stages", []):
-            if stage["id"] not in affected:
-                continue
             spec = _resolve_value(stage["spec"], env)
             res = _eval_builtin(stage["evaluator"], spec)
             stage_results[stage["id"]] = {
@@ -259,11 +253,9 @@ def run_composition(comp_path, overrides=None, changed_params=None, dry_run=Fals
         metrics={
             "composition_id": comp["id"],
             "composition_name": comp["name"],
-            "mode": "dry-run-impact" if dry_run else ("selective-revalidation" if impact["seed_changed_params"] else "full-validation"),
+            "mode": "dry-run-impact" if dry_run else "full-validation",
             "stages_total": len(comp.get("stages", [])),
             "stages_executed": len(stage_results),
-            "stages_skipped": len(impact["skipped_stages"]),
-            "selective_savings_pct": impact["selective_savings_pct"],
             "impact": impact,
             "stage_results": stage_results,
             "verification_tier": "deterministic-analytic",
@@ -295,7 +287,7 @@ def main():
         p = sub.add_parser(name, help="Run composition or dry-run change-impact analysis")
         p.add_argument("composition", type=Path)
         p.add_argument("--set", dest="overrides", action="append", default=[], help="Override param as key=value")
-        p.add_argument("--changed", action="append", default=[], help="Mark parameter as modified for selective revalidation")
+        p.add_argument("--changed", action="append", default=[], help="Mark parameter as modified for the impact report")
 
     args = ap.parse_args()
     try:

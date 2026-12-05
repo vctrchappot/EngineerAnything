@@ -11,7 +11,7 @@ Welcome to the documentation for **EngineerAnything** (`engineer-anything` and i
 | [Engineering Workflows](workflows.md) | Step-by-step playbooks across CGI/3D (After Effects), Mechanical CAD, FDM/SLA, CNC/Laser, PCBs, Firmware, Control Software, Simulation, Robotics, and Hybrid Products |
 | [CLI & Utilities Reference](cli-reference.md) | Full reference for `engineer.py`, `checks.py` (9 auditors), Phase-3 solvers/critique/adapters, `eval_skills.py`, and `benchmarks/run.py` |
 | [Toolchain & Registry Guide](toolchain-guide.md) | 65-capability registry (`capabilities.json`), 113-tool catalog (`tools.json`, 18 runtime-verified), 39 ecosystem evaluations, 22 libraries (`resources.json`), 15 producers (`producers.json`) |
-| [v5 Engineering Depth & Ecosystem Absorption Report](v5-absorption-report.md) | Absorbed underserved domains (power, thermo-fluids, optics, metrology, RTL), cross-discipline composition, MDO Pareto optimization, and held-out independent benchmarks |
+| [v5 Engineering Depth & Ecosystem Absorption Report](v5-absorption-report.md) | Absorbed underserved domains (power, thermo-fluids, optics, metrology, RTL), cross-discipline composition, MDO Pareto optimization, and routing and defect-detection benchmarks |
 | [v4 Ecosystem Expansion & Architecture Report](ecosystem-report.md) | Competitive ecosystem evaluation, universal capability runtime, measured v3→v4 benchmarks, license/security gates, and open gaps |
 | [Phase 3 Delivery Report & Roadmap](roadmap-phase3.md) | Phase 3A–3E delivered in `v3.0.0`: Studio Container, real FEA/SPICE/Blender, automated critique & contact sheets, read-only adapters, Maker-Checker review, benchmarks & evals |
 | [Changelog](../CHANGELOG.md) | Release history from `v1.0.0` to `v3.0.0` |
