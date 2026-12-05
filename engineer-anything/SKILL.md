@@ -41,7 +41,7 @@ Act as a universal, interdisciplinary engineering system that closes the gap bet
   - `python3 scripts/engineer.py setup --apply` (pinned Python 3.12 CAD/FEM venv via uv; Windows, macOS, Linux), then `doctor` & `discover --capability CAP --probe` (tools, CAD/render venvs, download links, winget/scoop/brew/apt)
   - `python3 scripts/engineer.py route "USER REQUEST" --probe-env` (minimal skills, regimes, capabilities, progressive-disclosure refs)
   - `python3 scripts/engineer.py capabilities --discipline ... --probe-env` (65 standardized capabilities with contracts & fallbacks)
-  - `python3 scripts/engineer.py compose COMPOSITION.json [--set k=v]` (cross-discipline constraint propagation & selective revalidation)
+  - `python3 scripts/engineer.py compose COMPOSITION.json [--set k=v]` (cross-discipline constraint propagation & change-impact report; always validates all stages)
   - `python3 scripts/engineer.py optimize PROBLEM.json [--trade-study]` (LHS DoE, Pareto front, TOPSIS ranking & sensitivity analysis)
   - `python3 scripts/engineer.py resources --category cots-cad|eda-libraries|cgi-assets|standards-handbooks`
   - `python3 scripts/engineer.py producers --process pcb|cnc|carbon-fiber|3d-print-sla --region EU|US`

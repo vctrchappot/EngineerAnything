@@ -881,10 +881,10 @@ def main():
     route_cmd.add_argument("--probe-env", action="store_true", help="Resolve each planned capability against local host/venv/Docker tools and fallbacks")
     route_cmd.add_argument("--budget-tokens", type=int, help="Optional token budget ceiling for progressive-disclosure references")
 
-    comp_cmd = commands.add_parser("compose", help="Run cross-disciplinary product composition, constraint propagation & selective revalidation")
+    comp_cmd = commands.add_parser("compose", help="Run cross-disciplinary product composition, constraint propagation & change-impact report")
     comp_cmd.add_argument("composition", type=Path, help="Path to product-composition-v1 JSON")
     comp_cmd.add_argument("--set", dest="overrides", action="append", default=[], help="Override parameter as key=value")
-    comp_cmd.add_argument("--changed", action="append", default=[], help="Parameter(s) modified for selective revalidation")
+    comp_cmd.add_argument("--changed", action="append", default=[], help="Parameter(s) modified, for the impact report")
     comp_cmd.add_argument("--impact-only", action="store_true", help="Compute transitive change-impact cone without running stages")
 
     opt_cmd = commands.add_parser("optimize", help="Run Multidisciplinary Design Optimization (LHS DoE, Pareto front, TOPSIS, sensitivity)")

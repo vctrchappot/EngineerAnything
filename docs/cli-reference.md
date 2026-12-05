@@ -49,7 +49,7 @@ Queries [`assets/tools.json`](../engineer-anything/assets/tools.json) by capabil
 
 ### `capabilities`, `route`, `compose`, and `optimize`
 
-Query the unified Capability Registry, route EN/DE engineering requests, run cross-discipline constraint propagation & selective revalidation, or execute MDO Pareto optimization & weighted TOPSIS trade studies:
+Query the unified Capability Registry, route EN/DE engineering requests, run cross-discipline constraint propagation with a change-impact report, or execute MDO Pareto optimization & weighted TOPSIS trade studies:
 
 ```bash
 python3 engineer-anything/scripts/engineer.py capabilities [--discipline ...] [--kind ...] [--trust ...] [--gate ...] [--probe-env] [--available-only]

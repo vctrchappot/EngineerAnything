@@ -20,7 +20,7 @@ Rather than inflating the catalog with superficial wrappers, v5 absorbed **13 ve
 3. **Optics & Imaging ([`scripts/domains/optics_imaging.py`](../engineer-anything/scripts/domains/optics_imaging.py)):** `opt.ray.abcd-trace` (paraxial ABCD matrix stack EFL/BFL tracer) and `opt.imaging.budget` (FOV, mm/px resolution, Nyquist vs. Rayleigh Airy diffraction limit, Depth of Field).
 4. **Metrology & QA ([`scripts/domains/metrology_qa.py`](../engineer-anything/scripts/domains/metrology_qa.py)):** `met.spc.capability` ($C_p$, $C_{pk}$, DPMO yield, Western Electric run rules), `met.iso286.fit` (ISO 286-1/-2 `H5–H11` with `f/g/h/js/k/m/n/p` IT5–IT11 fits), and `met.gdt.flatness` (pure-stdlib Jacobi PCA 3D least-squares plane flatness error).
 5. **RTL / FPGA / Silicon ([`scripts/domains/hdl_audit.py`](../engineer-anything/scripts/domains/hdl_audit.py)):** `hdl.rtl.static-audit` (blocking assignments in `always_ff`, non-blocking in `always_comb`, inferred latches, multi-driven signals, non-synthesizable `#delay`s, optional `--verilator` lint).
-6. **Cross-Discipline Composition ([`scripts/compose_runtime.py`](../engineer-anything/scripts/compose_runtime.py)):** `sys.compose.propagate` with AST-whitelisted safe constraint propagation, transitive artifact/discipline impact cones, selective revalidation, and 3 reusable product compositions under `assets/compositions/` (`electric_actuator_drive.json`, `smart_vision_camera.json`, `autonomous_sensor_node.json`).
+6. **Cross-Discipline Composition ([`scripts/compose_runtime.py`](../engineer-anything/scripts/compose_runtime.py)):** `sys.compose.propagate` with AST-whitelisted safe constraint propagation, transitive artifact/discipline impact cones, and 3 reusable product compositions under `assets/compositions/` (`electric_actuator_drive.json`, `smart_vision_camera.json`, `autonomous_sensor_node.json`).
 7. **Multidisciplinary Design Optimization ([`scripts/mdo_optimizer.py`](../engineer-anything/scripts/mdo_optimizer.py)):** `sim.mdo.optimize` (seeded Latin Hypercube DoE, exact non-dominated Pareto front, TOPSIS compromise ranking, local pattern refinement, normalized OAT sensitivity elasticities) and `sim.mdo.trade-study`.
 
 ## 3. Independent Held-Out Benchmark Results (Live Execution)
@@ -38,15 +38,17 @@ Executed via `python3 engineer-anything/scripts/eval_v5_independent.py` (92.8 ms
 
 *Honest held-out misses retained without overfitting:* 3 prompts triggered one extra plausible domain skill (`"sampling duct"` → `parametric-cad`, `"actuator architectures"` → `robotics-mechatronics`, `"chassis DXF"` → `parametric-cad`), producing 90.62% held-out precision vs. 100% on the 26-prompt regression set.
 
-### B. 3-Way Engineering Optimization Comparison (Unassisted Baseline vs. v4 Single-Point Validator vs. v5 MDO)
-| Engineering Design Problem | Unassisted Baseline | v4 Capability | v5 MDO Optimum (140–160 LHS + Pareto + TOPSIS + Refine) | Measured Improvement |
-| --- | --- | --- | --- | --- |
-| **Cantilever Aluminum Bracket** (SF ≥ 2.5, δ ≤ 0.45 mm) | 93.56 g (35×11 mm) | Validates single point only | **47.63 g**, SF = 9.35, δ = 0.165 mm (28 Pareto pts) | **-49.09% mass** (thickness elasticity = -3.23 on δ) |
-| **Forced-Convection Finned Heatsink** (18 W, margin ≥ 20°C) | 163.3 g, ΔP = 3.21 Pa | Validates single point only | **79.6 g**, ΔP = **0.81 Pa**, margin = 28.44°C (145 Pareto pts) | **-51.26% mass, -74.77% ΔP** |
-| **Coupled Battery Pack + Buck Converter** (42 W cont, 96 W peak, ≥ 1.5 h) | 6S3P: 1.037 kg, $81, η = 97.66% | Validates single point only | **4S2P: 0.461 kg, $36, η = 98.73%** | **-55.56% mass, -55.56% cost, +1.10% efficiency** |
+### B. MDO on Three Sizing Problems
+These runs show that the optimizer finds feasible designs within the given variable bounds. They are **not** a comparison against an unassisted agent, a human, or v4, and they do not show that the skill improves results.
 
-### C. Composition, Selective Revalidation & Domain Defect Detection
-- **12 / 12 cases correct (100% TPR, 0% FPR):** All 3 nominal compositions pass; surging `electric_actuator_drive` motor power (36 W → 95 W) propagates derived current & thermal load, skips 2/5 untouched mechanical stages (**40.0% selective revalidation compute savings**), and blocks on downstream battery runtime failure.
+| Engineering Design Problem | Feasible optimum found (140–160 LHS + Pareto + TOPSIS + Refine) |
+| --- | --- |
+| **Cantilever Aluminum Bracket** (SF ≥ 2.5, δ ≤ 0.45 mm) | 47.63 g, 14×14 mm, SF = 9.35, δ = 0.165 mm (28 Pareto points; both variables sit on a bound) |
+| **Forced-Convection Finned Heatsink** (18 W, margin ≥ 20°C) | 79.6 g, ΔP = 0.81 Pa, margin = 28.44°C (145 Pareto points) |
+| **Coupled Battery Pack + Buck Converter** (42 W cont, 96 W peak, ≥ 1.5 h) | 4S2P, 0.461 kg, $36, η = 98.73% (1 Pareto point) |
+
+### C. Composition, Change Impact & Domain Defect Detection
+- **12 / 12 cases correct (100% TPR, 0% FPR):** All 3 nominal compositions pass; surging `electric_actuator_drive` motor power (36 W → 95 W) propagates derived current & thermal load, reports 3 of 5 stages as affected, validates all 5, and blocks on downstream battery runtime failure.
 - **Underserved domain faults caught (6/6):** f/22 Airy diffraction blur (`OPT-IMG-004`), ISO 286 `H7/p6` interference mismatch (`MET-ISO-001`), incapable/out-of-spec SPC lot (`MET-SPC-001/002`), warped 3D GD&T plane (`MET-GDT-001`), and all 5 injected SystemVerilog RTL synthesis defects (`HDL-SYN-001`, `HDL-SEQ-001`, `HDL-COMB-001`, `HDL-LATCH-001`, `HDL-DRV-001`).
 
 ## 4. Failed Experiments, Verification Tiers & Unresolved Limitations

@@ -3,9 +3,9 @@
 
 Evaluates previously unseen engineering tasks with independently defined acceptance criteria:
   1. Held-out unseen 20-prompt routing generalization (v3 baseline vs v5 capability router)
-  2. Quantitative 3-way engineering comparison (Unassisted Baseline vs v4 Validator vs v5 MDO + Composition)
+  2. MDO on three sizing problems: a feasible optimum is found (no comparison against an agent or a human)
   3. Absorbed underserved-domain correctness & defect detection (Power/Battery, Thermo-Fluids, Optics, Metrology/SPC/ISO286/GD&T, RTL/HDL)
-  4. Cross-disciplinary constraint propagation & selective revalidation savings
+  4. Cross-disciplinary constraint propagation & change impact
   5. Honest infeasible-problem failure experiment & explicit verification-tier classification
 
 Zero fabricated measurements; every figure is computed live by executing deterministic modules.
@@ -94,8 +94,8 @@ def _eval_heldout_routing():
     }
 
 
-def _eval_3way_mdo_benchmarks():
-    """Compare Unassisted Heuristic Baseline vs v4 Single-Point Check vs v5 MDO Optimization."""
+def _eval_mdo_benchmarks():
+    """Run MDO on three sizing problems and report the feasible optimum of each."""
     # Benchmark 1: Aluminum cantilever bracket (min mass + min cost subject to SF >= 2.5 & defl <= 0.45 mm)
     beam_problem = {
         "name": "cantilever-bracket-mdo",
@@ -122,8 +122,6 @@ def _eval_3way_mdo_benchmarks():
             {"name": "max_deflection_mm", "direction": "minimize", "weight": 0.25},
             {"name": "safety_factor", "direction": "maximize", "weight": 0.15},
         ],
-        # Typical conservative human/unassisted LLM first guess (overbuilt)
-        "baseline": {"width_mm": 35.0, "thickness_mm": 11.0},
     }
     beam_res = mdo_optimizer.run_optimization(beam_problem)
 
@@ -153,7 +151,6 @@ def _eval_3way_mdo_benchmarks():
             {"name": "channel_dp_pa", "direction": "minimize", "weight": 0.2},
             {"name": "margin_c", "direction": "maximize", "weight": 0.25},
         ],
-        "baseline": {"fin_count": 16, "fin_height_mm": 32.0},
     }
     hs_res = mdo_optimizer.run_optimization(hs_problem)
 
@@ -198,7 +195,6 @@ def _eval_3way_mdo_benchmarks():
             {"name": "cell_cost_usd", "direction": "minimize", "weight": 0.3},
             {"name": "efficiency_pct", "direction": "maximize", "weight": 0.3},
         ],
-        "baseline": {"series_cells": 6, "parallel_cells": 3, "inductance_uh": 12.0, "fsw_khz": 550.0},
     }
     pwr_res = mdo_optimizer.run_optimization(pwr_problem)
 
@@ -207,21 +203,21 @@ def _eval_3way_mdo_benchmarks():
             "pass": beam_res["pass"],
             "feasible_count": beam_res["metrics"]["feasible_count"],
             "pareto_count": beam_res["metrics"]["pareto_count"],
-            "baseline_comparison": beam_res["metrics"]["baseline_comparison"],
+            "recommended_optimum": beam_res["metrics"]["recommended_optimum"],
             "sensitivity": beam_res["metrics"]["sensitivity_elasticities"],
         },
         "finned_heatsink": {
             "pass": hs_res["pass"],
             "feasible_count": hs_res["metrics"]["feasible_count"],
             "pareto_count": hs_res["metrics"]["pareto_count"],
-            "baseline_comparison": hs_res["metrics"]["baseline_comparison"],
+            "recommended_optimum": hs_res["metrics"]["recommended_optimum"],
             "sensitivity": hs_res["metrics"]["sensitivity_elasticities"],
         },
         "coupled_battery_buck": {
             "pass": pwr_res["pass"],
             "feasible_count": pwr_res["metrics"]["feasible_count"],
             "pareto_count": pwr_res["metrics"]["pareto_count"],
-            "baseline_comparison": pwr_res["metrics"]["baseline_comparison"],
+            "recommended_optimum": pwr_res["metrics"]["recommended_optimum"],
             "sensitivity": pwr_res["metrics"]["sensitivity_elasticities"],
         },
     }
@@ -236,17 +232,17 @@ def _eval_composition_and_domain_defects():
         r = compose_runtime.run_composition(COMP_DIR / fname)
         cases.append({"case": f"composition_nominal_{fname}", "expected_pass": True, "actual_pass": r["pass"], "correct": r["pass"] is True})
 
-    # 2. Selective change-impact propagation on electric_actuator_drive
+    # 2. Change-impact propagation on electric_actuator_drive
     r_sel = compose_runtime.run_composition(
         COMP_DIR / "electric_actuator_drive.json",
         overrides={"motor.continuous_power_w": 95.0, "motor.peak_power_w": 160.0},
     )
     cases.append({
-        "case": "composition_selective_revalidation_power_surge",
+        "case": "composition_change_impact_power_surge",
         "expected_pass": False,
         "actual_pass": r_sel["pass"],
-        "correct": (not r_sel["pass"]) and r_sel["metrics"]["stages_skipped"] == 2 and r_sel["metrics"]["selective_savings_pct"] == 40.0,
-        "selective_savings_pct": r_sel["metrics"]["selective_savings_pct"],
+        "correct": (not r_sel["pass"]) and len(r_sel["metrics"]["impact"]["affected_stages"]) == 3
+        and r_sel["metrics"]["stages_executed"] == r_sel["metrics"]["stages_total"],
     })
 
     # 3. Optics: positive ABCD + diffraction-limited fault at f/22
@@ -374,7 +370,7 @@ def _eval_infeasible_honesty_experiment():
 def run_benchmark():
     t0 = time.perf_counter()
     routing = _eval_heldout_routing()
-    mdo = _eval_3way_mdo_benchmarks()
+    mdo = _eval_mdo_benchmarks()
     domains = _eval_composition_and_domain_defects()
     infeas = _eval_infeasible_honesty_experiment()
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -399,7 +395,7 @@ def run_benchmark():
             "physical_validation": "not_performed (digital verification does not substitute for physical hardware bench testing)",
         },
         "heldout_routing_generalization": routing,
-        "three_way_mdo_benchmarks": mdo,
+        "mdo_benchmarks": mdo,
         "composition_and_domain_defects": domains,
         "infeasible_experiment_honesty": infeas,
     }

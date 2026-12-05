@@ -2,6 +2,19 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- `compose` could report `pass` while a stage was failing: after `--set` or `--changed`, stages outside the change-impact
+  cone were skipped and counted as passed, although no earlier result is stored. Every run now validates all stages.
+  `impact.affected_stages` stays as information; `skipped_stages`, `stages_skipped`, `selective_savings_pct` and the
+  `selective-revalidation` mode are removed.
+
+### Removed
+- The bracket, heatsink and battery/buck "improvement" percentages published with 5.0.0. Their baselines were
+  hand-written starting points in `eval_v5_independent.py`, not results of an agent, a person or an earlier version.
+  The evaluation now reports only the optimum found (`mdo_benchmarks`, formerly `three_way_mdo_benchmarks`).
+
 ## [5.0.0] — 2026-12-04 (Engineering Depth, Cross-Discipline Composition & MDO Optimization)
 
 The skill version in `engineer-anything/SKILL.md` goes from `3.1.0` to `5.0.0`. This release is built on top of
@@ -14,8 +27,8 @@ everything merged through PR #15 (WP1–WP10, `fdm-lid-display-mount` benchmark,
   - `optics_imaging.py`: Multi-element paraxial ABCD ray-transfer matrix tracer (EFL, BFL) and camera/sensor imaging budget (FOV, mm/px, Nyquist vs. Rayleigh Airy diffraction limit, Depth of Field).
   - `metrology_qa.py`: SPC capability ($C_p$, $C_{pk}$, DPMO, Western Electric run rules), ISO 286-1/-2 hole/shaft fit calculator (`H5–H11` × `f/g/h/js/k/m/n/p`), and pure-stdlib Jacobi PCA 3D GD&T flatness auditor.
   - `hdl_audit.py`: Pure-stdlib static Verilog/SystemVerilog synthesis linter (blocking in sequential, non-blocking in combinational, inferred latches, multi-driven signals, non-synthesizable delays, optional `--verilator`).
-- **Cross-Discipline Composition & Selective Revalidation (`scripts/compose_runtime.py` + `assets/compositions/`):**
-  - AST-whitelisted safe constraint propagation across coupled disciplines, transitive artifact/discipline impact cones, selective revalidation (40% compute saved on power-surge scenario), and 3 reusable product compositions (`electric_actuator_drive.json`, `smart_vision_camera.json`, `autonomous_sensor_node.json`).
+- **Cross-Discipline Composition (`scripts/compose_runtime.py` + `assets/compositions/`):**
+  - AST-whitelisted safe constraint propagation across coupled disciplines, transitive artifact/discipline impact cones, and 3 reusable product compositions (`electric_actuator_drive.json`, `smart_vision_camera.json`, `autonomous_sensor_node.json`).
 - **Multidisciplinary Design Optimization & Sensitivity (`scripts/mdo_optimizer.py`):**
   - Seeded Latin Hypercube DoE, constraint filtering with honest infeasibility reporting, exact non-dominated Pareto front extraction, TOPSIS compromise ranking, local pattern refinement, normalized OAT sensitivity elasticities, and weighted TOPSIS trade studies.
 - **Unified CLI Integration (`engineer.py`):** Added `compose` and `optimize` subcommands.
@@ -25,7 +38,7 @@ everything merged through PR #15 (WP1–WP10, `fdm-lid-display-mount` benchmark,
   `parametric-cad` and the product-rendering look. New render materials `aluminium-blasted` and `powder-coat`.
 - **Deep Ecosystem Intelligence & Independent Held-Out Benchmarks:**
   - Expanded `ecosystem_evaluations.json` (21 → **39** projects), `tools.json` (97 → **113** tools), and `capabilities.json` (45 → **58** capabilities, 38 verified-stdlib, 96.55% effective host coverage).
-  - Added `scripts/eval_v5_independent.py` (20 unseen held-out prompts: 100% recall / 90.62% precision / 95.08% F1 / 100% capability recall / 68.59% token savings; 3-way MDO benchmarks cutting bracket mass 49.1%, heatsink mass 51.3% & ΔP 74.8%, battery/buck mass & cost 55.6% while lifting efficiency +1.10%; 12/12 composition/domain defect checks; honest infeasible-problem experiment).
+  - Added `scripts/eval_v5_independent.py` (20 unseen held-out prompts: 100% recall / 90.62% precision / 95.08% F1 / 100% capability recall / 68.59% token savings; MDO runs on three sizing problems; 12/12 composition/domain defect checks; honest infeasible-problem experiment).
   - Added `tests/test_v5_absorption.py` and `docs/v5-absorption-report.md`.
 
 ---
