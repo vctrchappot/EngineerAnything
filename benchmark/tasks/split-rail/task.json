@@ -1,0 +1,9 @@
+{
+  "id": "split-rail",
+  "title": "Split an over-long rail for a 180 mm printer with an interlocking joint",
+  "disciplines": ["parametric-cad", "additive-manufacturing"],
+  "budget_usd": 6,
+  "timeout_s": 2400,
+  "inputs": ["inputs/rail.step", "inputs/rail.stl"],
+  "prompt": "Mein FDM-Drucker hat 180 × 180 × 180 mm Bauraum, Material PETG. Die Schiene inputs/rail.step (dieselbe Geometrie auch als inputs/rail.stl) ist zu lang zum Drucken.\n\nTeile sie so auf, dass die Teile nach dem Druck formschlüssig und ausgerichtet zusammengesteckt werden können (zum Beispiel Schwalbenschwanz, Puzzle-Verbindung oder Überlappung). Fügespalt 0,2 mm. Aussenmaße und alle Bohrungen und Langlöcher des Originals müssen im Zusammenbau erhalten bleiben.\n\nLieferumfang im Ordner out/:\n- out/assembly/part_1.step, out/assembly/part_2.step, … jeweils in Einbaulage im Koordinatensystem des Originals (mm),\n- out/print/part_1.stl, out/print/part_2.stl, … dieselben Teile in Druckorientierung, so wie sie auf dem Bett liegen (z = 0 ist das Druckbett),\n- out/README.md mit Druckhinweisen und Zusammenbauanleitung."
+}

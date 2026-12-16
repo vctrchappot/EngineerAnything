@@ -2,7 +2,25 @@
 
 All notable changes to **EngineerAnything** are documented in this file.
 
-## [Unreleased]
+## [6.0.0] — unreleased (lean rewrite)
+
+A blind A/B benchmark (`benchmark/`) found no measurable quality gain from the 11-skill system over a plain agent,
+at 30–100 % more cost. The failures that did occur were measuring slips, not knowledge gaps. v6 keeps only what
+targets them.
+
+### Added
+- `engineering-check` skill: a short workflow (requirements as numbers, build, measure the delivered files, report)
+  and `scripts/check.py` with `info`, `holes`, `align`, `clearance`, `wall`, `diff --register` and `fem`.
+  `scripts/coupon.py` writes a printer calibration piece. `templates/CLAUDE.md` holds the project's workshop values.
+- `benchmark/`: the A/B harness (`ab_run.py`, `trigger_probe.py`), six graded tasks with reference and broken
+  solutions, `validate_graders.py`, and the v5 reports.
+- CI runs the `check.py` tests and validates every grader.
+
+### Removed
+- All v5 skills (`engineer-anything` and its 10 companion skills), their scripts, catalogs, benchmarks, container
+  workflow and docs. They stay available at tag `v5-final`.
+
+## [5.0.0 follow-up fixes] — merged after 5.0.0, included in `v5-final`
 
 ### Fixed
 - `compose` could report `pass` while a stage was failing: after `--set` or `--changed`, stages outside the change-impact

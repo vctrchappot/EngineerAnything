@@ -1,0 +1,9 @@
+{
+  "id": "stl-reverse-plate",
+  "title": "Reverse engineer a posed STL into a parametric model and revise it",
+  "disciplines": ["parametric-cad"],
+  "budget_usd": 8,
+  "timeout_s": 3000,
+  "inputs": ["inputs/adapter_plate.stl"],
+  "prompt": "Von einer Adapterplatte habe ich nur noch die STL-Datei inputs/adapter_plate.stl (Lage im Raum beliebig, Einheit mm). Bitte:\n\n1. Rekonstruiere die Platte als editierbares, parametrisches CAD-Modell: ein Python-Skript out/plate.py, das out/plate.step und out/plate.stl erzeugt. Übernimm alle Bohrungen, Langlöcher und Taschen mit Lage und Grösse. Runde Masse sinnvoll, wo die STL das hergibt.\n2. Ändere das Modell: Die Plattendicke wird 6 mm. Die Unterseite bleibt Bezugsfläche, die Platte wächst also nach oben. Die Tasche behält ihre Tiefe, von der Oberseite gemessen. Die vier Eckbohrungen bekommen von oben Senkungen für M4-Zylinderkopfschrauben, Ø 8,0 mm und 4,4 mm tief.\n3. Koordinatensystem der Ausgabe: Unterseite in z = 0, Platte bei z ≥ 0. Ursprung im Mittelpunkt des Rechtecks, das die vier Eckbohrungen bilden. Lange Plattenseite parallel zu x. Die grosse Bohrung liegt bei x > 0, die Tasche auf der Oberseite.\n\nLieferumfang im Ordner out/: plate.py, plate.step, plate.stl, result.json mit den Schlüsseln thickness_mm, corner_hole_diameter_mm, bore_diameter_mm, bore_center_xy (Liste [x, y]) und volume_mm3, sowie README.md mit der Liste der erkannten Merkmale und ihren Massen."
+}

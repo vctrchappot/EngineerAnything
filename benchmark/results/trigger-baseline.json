@@ -1,0 +1,317 @@
+{
+  "label": "baseline",
+  "max_turns": 4,
+  "rows": [
+    {
+      "id": "task:fdm-cable-clip",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.3744836,
+      "tools": {
+        "Bash": 3
+      }
+    },
+    {
+      "id": "task:split-rail",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.2247384,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "task:lipo-adc-divider",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.32730780000000004,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "de:router-mount",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.3375678,
+      "tools": {
+        "Bash": 1
+      }
+    },
+    {
+      "id": "de:esp32-case",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.22447260000000002,
+      "tools": {
+        "Bash": 4
+      }
+    },
+    {
+      "id": "de:bracket-strength",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.3047718,
+      "tools": {
+        "Bash": 3
+      }
+    },
+    {
+      "id": "de:stl-too-big",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.213124,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "de:led-resistor",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.2034718,
+      "tools": {}
+    },
+    {
+      "id": "en:pcb",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.4334368,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "en:flange",
+      "rep": 1,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.227267,
+      "tools": {
+        "Bash": 4
+      }
+    },
+    {
+      "id": "neg:csv",
+      "rep": 1,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.19617980000000002,
+      "tools": {}
+    },
+    {
+      "id": "neg:react",
+      "rep": 1,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.2062958,
+      "tools": {}
+    },
+    {
+      "id": "neg:email",
+      "rep": 1,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.1885758,
+      "tools": {}
+    },
+    {
+      "id": "neg:git",
+      "rep": 1,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.19243980000000002,
+      "tools": {}
+    },
+    {
+      "id": "task:fdm-cable-clip",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.36193580000000003,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "task:split-rail",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.2423516,
+      "tools": {
+        "Bash": 2,
+        "Glob": 1
+      }
+    },
+    {
+      "id": "task:lipo-adc-divider",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.3271864,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "de:router-mount",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.36864600000000003,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "de:esp32-case",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.31401799999999996,
+      "tools": {
+        "Bash": 4
+      }
+    },
+    {
+      "id": "de:bracket-strength",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.2376916,
+      "tools": {
+        "Bash": 1
+      }
+    },
+    {
+      "id": "de:stl-too-big",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.2269932,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "de:led-resistor",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.19975980000000002,
+      "tools": {}
+    },
+    {
+      "id": "en:pcb",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.36350639999999995,
+      "tools": {
+        "Bash": 3,
+        "Write": 1
+      }
+    },
+    {
+      "id": "en:flange",
+      "rep": 2,
+      "positive": true,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.23577440000000002,
+      "tools": {
+        "Bash": 2
+      }
+    },
+    {
+      "id": "neg:csv",
+      "rep": 2,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.2021238,
+      "tools": {}
+    },
+    {
+      "id": "neg:react",
+      "rep": 2,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.20825580000000002,
+      "tools": {}
+    },
+    {
+      "id": "neg:email",
+      "rep": 2,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.1928358,
+      "tools": {}
+    },
+    {
+      "id": "neg:git",
+      "rep": 2,
+      "positive": false,
+      "skills": [],
+      "ea_triggered": false,
+      "cost_usd": 0.18841980000000003,
+      "tools": {}
+    }
+  ],
+  "summary": {
+    "recall": 0.0,
+    "false_positive_rate": 0.0,
+    "cost_usd": 7.32,
+    "per_prompt": {
+      "task:fdm-cable-clip": "0/2",
+      "task:split-rail": "0/2",
+      "task:lipo-adc-divider": "0/2",
+      "de:router-mount": "0/2",
+      "de:esp32-case": "0/2",
+      "de:bracket-strength": "0/2",
+      "de:stl-too-big": "0/2",
+      "de:led-resistor": "0/2",
+      "en:pcb": "0/2",
+      "en:flange": "0/2",
+      "neg:csv": "0/2",
+      "neg:react": "0/2",
+      "neg:email": "0/2",
+      "neg:git": "0/2"
+    }
+  }
+}
