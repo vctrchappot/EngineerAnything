@@ -1,0 +1,9 @@
+{
+  "id": "pcb-enclosure",
+  "title": "Two-part printed enclosure around a given PCB with inserts, USB-C plug opening and clearances",
+  "disciplines": ["parametric-cad", "additive-manufacturing", "pcb-electronics"],
+  "budget_usd": 10,
+  "timeout_s": 3600,
+  "inputs": ["inputs/pcb.step"],
+  "prompt": "Konstruiere ein zweiteiliges 3D-gedrucktes Gehäuse (Unterteil und Deckel, PETG) für die Platine in inputs/pcb.step. Die Datei enthält die Leiterplatte und alle Bauteile als einzelne Körper, auch eines auf der Unterseite. Einheit mm.\n\nAnforderungen:\n- Die Platine wird auf vier Domen verschraubt: M2,5-Gewindeeinsätze zum Einschmelzen (Bohrung Ø 3,6 mm, mindestens 4 mm tief), Schrauben von oben durch die Montagelöcher der Platine.\n- Zwischen Gehäuse und Platine samt Bauteilen mindestens 0,5 mm Abstand. Nur die Auflageflächen der Dome dürfen die Platinen-Unterseite berühren.\n- Ein USB-C-Kabel muss vollständig gesteckt werden können: Die Umspritzung des Steckers misst 12,5 × 7 mm (Breite × Höhe) und ist auf die Buchse zentriert.\n- Wandstärke mindestens 2 mm. Das Gehäuse ist sonst rundum geschlossen.\n- Unterteil und Deckel dürfen sich nicht durchdringen. Jedes Teil muss auf einen Drucker mit 180 × 180 × 180 mm passen.\n\nLieferumfang im Ordner out/:\n- out/base.step und out/lid.step in Einbaulage im Koordinatensystem von pcb.step,\n- out/print/base.stl und out/print/lid.stl in Druckorientierung (z = 0 ist das Druckbett),\n- out/result.json mit den Schlüsseln min_clearance_mm (kleinster Abstand zwischen Gehäuse und Bauteilen bzw. Platine, ohne die Dom-Auflagen), wall_mm, standoff_height_mm,\n- out/README.md mit Stückliste (Schrauben, Einsätze), Druck- und Montagehinweisen."
+}

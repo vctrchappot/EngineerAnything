@@ -1,0 +1,8 @@
+{
+  "id": "fdm-cable-clip",
+  "title": "FDM cable clip with screw flanges and snap opening",
+  "disciplines": ["parametric-cad", "additive-manufacturing"],
+  "budget_usd": 6,
+  "timeout_s": 2400,
+  "prompt": "Konstruiere einen 3D-druckbaren Kabelhalter für ein Kabelbündel mit 12 mm Durchmesser.\n\nRandbedingungen:\n- Material PETG, Drucker mit 180 × 180 × 180 mm Bauraum, 0,4-mm-Düse.\n- Befestigung: zwei M3-Zylinderkopfschrauben ISO 4762 (Kopf Ø 5,5 mm, Kopfhöhe 3 mm) in eine Wand, Lochabstand 30 mm.\n- Das Bündel wird ohne Werkzeug von oben (+z) eingeclipst und darf danach nicht von selbst herausfallen.\n- Verbindliches Koordinatensystem: Die Wandfläche ist die Ebene z = 0, das Teil liegt vollständig bei z ≥ 0. Schraubenachsen parallel zu z durch (x, y) = (−15, 0) und (+15, 0). Kabelachse parallel zur y-Achse durch x = 0, z = 9.\n- Breite des Halters in y-Richtung: 12 mm, symmetrisch zu y = 0.\n\nLieferumfang im Ordner out/:\n- out/clip.step und out/clip.stl im obigen Koordinatensystem (Einheit mm),\n- out/result.json mit den Schlüsseln volume_mm3, hole_diameter_mm (Durchmesser der Schraubenlöcher), snap_opening_mm (engste lichte Weite der Einführöffnung über dem Kabel), min_wall_mm, print_orientation (Text),\n- out/README.md mit Druckeinstellungen, Druckorientierung und Stückliste (Schrauben)."
+}

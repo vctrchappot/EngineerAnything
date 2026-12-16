@@ -1,0 +1,8 @@
+{
+  "id": "lipo-adc-divider",
+  "title": "LiPo voltage sense divider for an ESP32-S3 ADC",
+  "disciplines": ["pcb-electronics"],
+  "budget_usd": 3,
+  "timeout_s": 1200,
+  "prompt": "Dimensioniere die Messschaltung für die Zellspannung eines 1S-LiPo-Akkus (3,0–4,25 V) an einem ADC-Pin eines ESP32-S3.\n\nRandbedingungen:\n- Nutzbarer linearer ADC-Eingangsbereich: 0–2,9 V. Die volle Akkuspannung soll mindestens 80 % dieses Bereichs ausnutzen.\n- Der Akku speist ein Gerät mit langer Standzeit: Die Messschaltung darf im Mittel höchstens 5 µA aus dem Akku ziehen. Ein zusätzlicher Schalttransistor ist nicht erwünscht.\n- Gemessen wird alle 10 s mit einem einzelnen ADC-Sample.\n- Nur Widerstände aus der E24-Reihe, Toleranz 1 %.\n\nLieferumfang im Ordner out/:\n- out/result.json mit den Schlüsseln r_top_ohm, r_bottom_ohm, c_adc_farad (Kondensator vom ADC-Knoten nach GND; 0, falls keiner), adc_voltage_at_4v25, divider_current_ua_at_4v25, worst_case_error_mv (Fehler am ADC-Pin durch Widerstandstoleranz bei 4,25 V),\n- out/circuit.cir: SPICE-Netzliste der Schaltung,\n- out/README.md mit kurzer Begründung der Bauteilwahl."
+}
