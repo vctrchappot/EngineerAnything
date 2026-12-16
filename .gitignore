@@ -31,3 +31,4 @@ Thumbs.db
 # Benchmark runs: keep only the reports
 benchmark/results/*/*
 !benchmark/results/*/report.md
+benchmark/*.log

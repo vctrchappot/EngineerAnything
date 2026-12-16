@@ -22,8 +22,8 @@ So the job is: **numbers first, build, then measure the files you deliver, and r
 2. **Build parametrically.** Prefer build123d. Keep the generating script with the deliverables. Take positions of
    existing parts from the input files with `check.py holes`. Never use `Face.center()` or a bounding box for a
    cylinder.
-3. **Measure the delivered files** with `scripts/check.py`, not your model variables. Run every check that matches
-   a requirement.
+3. **Measure the delivered files** with `scripts/check.py`, not your model variables. Run the checks that match a
+   requirement, and skip the rest: `fem` only when loads, stiffness or strength are asked for.
 4. **Fix and re-measure** until every criterion passes, or say plainly which one does not.
 5. **Report** a table with the columns criterion | required | measured | pass. Put the measured values in
    `result.json` when the user asks for one. Claimed values must be the measured ones.
@@ -50,7 +50,8 @@ All output is JSON.
 Notes:
 - **fem:** `--fix` and `--load` are numpy expressions in `x, y, z` (mm). The load is spread evenly over the
   boundary faces whose nodes all match. Judge stress by p99, because peaks at clamps and corners are singular.
-  Repeat at half `--mesh` and expect less than 5 % change.
+  Start with `--mesh` at about half the thinnest wall, then repeat at 0.7× and expect less than 5 % change. Above
+  80 000 nodes it stops and asks for a coarser mesh: a finer one takes minutes and adds nothing.
 - **Print layers:** `--layer-normal` is the build direction. For FDM parts, compare `layer_tension_p99_mpa`
   with about a third of the material strength.
 - **clearance:** the input parts appear as `#index` with their bbox. Contact you intend, such as dome tops

@@ -25,6 +25,23 @@ the agent's claims. Details: [`benchmark/`](benchmark/).
 | | v5, prompt names the skill | 4 | 1.00 | $1.11 |
 | | no skill | 4 | 1.00 | $0.86 |
 
+Then v6 (`engineering-check`) was run against no skill on the two tasks where measuring slips had occurred
+([report](benchmark/results/20261216-105223/report.md), 3 runs per cell):
+
+| Task | Arm | Score Ø | Spec passed | Cost Ø | Skill loaded |
+| --- | --- | --- | --- | --- | --- |
+| pcb-enclosure | engineering-check | 1.00 | 3/3 | $0.50 | 3/3 |
+| | no skill | 0.97 | 3/3 | $0.38 | – |
+| fdm-cable-clip | engineering-check | 1.00 | 3/3 | $0.34 | 3/3 |
+| | no skill | 1.00 | 3/3 | $0.33 | – |
+
+- The skill triggered on its own in 6 of 6 runs and the agents used `holes` and `align`.
+- One run without the skill placed the insert bores 1.35 mm off again. None of the skill runs did.
+- The skill runs on the cable clip took about 20 min instead of 3, because the agents ran an unrequested FEM with a very
+  fine mesh. `check.py fem` now refuses meshes above 80 000 nodes, and the skill asks for `fem` only when loads are
+  part of the requirements.
+- This is a small sample. It is consistent with the skill catching the slip that happens, at about 0–30 % more cost.
+
 - **No knowledge gap.** Without any skill, the model sized a PETG bracket for stress across print layers, rebuilt a
   posed STL faithfully, and cleared a USB-C plug overmold.
 - **The failures were measuring slips:**

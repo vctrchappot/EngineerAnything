@@ -333,6 +333,10 @@ def cmd_fem(a):
     import fem
 
     nodes, conn = fem.mesh_step(a.file, a.mesh)
+    if len(nodes) > a.max_nodes:
+        raise SystemExit(json.dumps(dict(error="mesh too fine", nodes=len(nodes), max_nodes=a.max_nodes,
+                                         hint="raise --mesh (about the thinnest wall / 2 is enough for tet10), "
+                                              "or pass --max-nodes if minutes of solve time are acceptable")))
     fixed = _region(a.fix, nodes)
     faces = fem.boundary_faces(conn)
     load_faces = faces[_region(a.load, nodes[faces].reshape(-1, 3)).reshape(len(faces), 6).all(axis=1)]
@@ -387,6 +391,7 @@ def main():
     p.add_argument("--nu", type=float, required=True); p.add_argument("--fix", required=True)
     p.add_argument("--load", required=True); p.add_argument("--force", required=True)
     p.add_argument("--layer-normal"); p.add_argument("--mesh", type=float, default=3.0)
+    p.add_argument("--max-nodes", type=int, default=80000)
     a = ap.parse_args()
     globals()[f"cmd_{a.cmd}"](a)
 
